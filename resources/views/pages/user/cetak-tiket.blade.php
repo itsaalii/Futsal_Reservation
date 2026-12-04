@@ -141,11 +141,20 @@
         <table class="details-table">
             <tr>
                 <th>No ID Reservasi</th>
-                <td>#RSV-{{ str_pad($reservasi->id, 5, '0', STR_PAD_LEFT) }}</td>
+                <td>{{ $reservasi->kode_booking ?: '#RSV-' . str_pad($reservasi->id, 5, '0', STR_PAD_LEFT) }}</td>
             </tr>
             <tr>
                 <th>Nama Pemesan</th>
-                <td>{{ $reservasi->user->nama ?? 'N/A' }}</td>
+                <td>
+                    {{ $reservasi->nama_pemesan_display }}
+                    @if($reservasi->isGuestBooking())
+                        <span style="font-size: 11px; color: #64748B; font-weight: 500;">(Tamu)</span>
+                    @endif
+                </td>
+            </tr>
+            <tr>
+                <th>No. WhatsApp / HP</th>
+                <td>{{ $reservasi->no_hp_display }}</td>
             </tr>
             <tr>
                 <th>Lapangan</th>
@@ -160,6 +169,10 @@
                 <td>{{ substr($reservasi->jam_mulai, 0, 5) }} - {{ substr($reservasi->jam_selesai, 0, 5) }} WIB</td>
             </tr>
             <tr>
+                <th>Metode Pembayaran</th>
+                <td>{{ $reservasi->metode_pembayaran ?? '-' }}</td>
+            </tr>
+            <tr>
                 <th>Waktu Transaksi</th>
                 <td>{{ $reservasi->created_at->format('d M Y, H:i') }} WIB</td>
             </tr>
@@ -167,6 +180,12 @@
             <tr>
                 <th>Diskon Member (15%)</th>
                 <td style="color: #E11D48;">-Rp{{ number_format($reservasi->discount_amount, 0, ',', '.') }}</td>
+            </tr>
+            @endif
+            @if($reservasi->biaya_admin > 0)
+            <tr>
+                <th>Biaya Layanan (QRIS Dinamis)</th>
+                <td>Rp{{ number_format($reservasi->biaya_admin, 0, ',', '.') }}</td>
             </tr>
             @endif
             <tr class="total-row">

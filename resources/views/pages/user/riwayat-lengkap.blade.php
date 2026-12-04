@@ -62,11 +62,11 @@
                 <td class="py-3.5 px-4">
                   @if ($r->status === 'menunggu')
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-[#F5A524] border border-amber-300/40">
-                      Menunggu Bayar
+                      Menunggu Pembayaran
                     </span>
                   @elseif ($r->status === 'pending')
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-[#3B82F6] border border-blue-300/40">
-                      Konfirmasi
+                      Menunggu Konfirmasi
                     </span>
                   @elseif (in_array($r->status, ['disetujui', 'dibayar']))
                     @if ($r->isSedangBerjalan())

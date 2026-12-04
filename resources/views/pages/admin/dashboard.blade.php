@@ -250,7 +250,10 @@
             @forelse($recentActivities as $activity)
               <tr class="hover:bg-white/40 transition-colors">
                 <td class="py-3.5 px-5 sm:px-6 font-bold text-[#12162B]">
-                  {{ $activity->user->nama ?? 'Pengguna' }}
+                  <div>{{ $activity->nama_pemesan_display }}</div>
+                  @if($activity->isGuestBooking())
+                    <span class="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Tamu</span>
+                  @endif
                 </td>
                 <td class="py-3.5 px-4">
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-white/70 text-[#1E2A78] border border-white/80">
@@ -269,11 +272,11 @@
                 <td class="py-3.5 px-5 sm:px-6">
                   @if ($activity->status === 'menunggu')
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-[#F5A524] border border-amber-300/40">
-                      Menunggu Bayar
+                      Menunggu Pembayaran
                     </span>
                   @elseif ($activity->status === 'pending')
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-[#3B82F6] border border-blue-300/40">
-                      Konfirmasi
+                      Menunggu Konfirmasi
                     </span>
                   @elseif (in_array($activity->status, ['disetujui', 'dibayar']))
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-[#22B14C] border border-emerald-300/40">

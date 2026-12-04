@@ -9,7 +9,9 @@
       </div>
       <div>
         <span class="font-extrabold text-base sm:text-lg text-[#12162B] tracking-tight leading-none block">Jaya Futsal</span>
-        <span class="text-[10px] font-bold text-[#2F6BFF] uppercase tracking-widest block">Dashboard User</span>
+        <span class="text-[10px] font-bold text-[#2F6BFF] uppercase tracking-widest block">
+          @auth Dashboard User @else Booking Tanpa Akun @endauth
+        </span>
       </div>
     </a>
 
@@ -18,33 +20,47 @@
       <a href="{{ route('reservasi.index') }}#step-1" class="hover:text-[#2F6BFF] transition {{ request()->is('reservasi') ? 'text-[#2F6BFF] font-bold' : '' }}">
         Reservasi
       </a>
-      <a href="{{ route('reservasi.riwayat-lengkap') }}" class="hover:text-[#2F6BFF] transition {{ request()->is('riwayat-lengkap*') ? 'text-[#2F6BFF] font-bold' : '' }}">
+      <a href="{{ route('reservasi.riwayat-lengkap') }}" class="hover:text-[#2F6BFF] transition {{ request()->is('reservasi/riwayat*') ? 'text-[#2F6BFF] font-bold' : '' }}">
         Riwayat Booking
       </a>
-      <a href="{{ route('profile') }}" class="hover:text-[#2F6BFF] transition {{ request()->is('profile*') ? 'text-[#2F6BFF] font-bold' : '' }}">
-        Membership & Profil
-      </a>
+      @auth
+        <a href="{{ route('profile') }}" class="hover:text-[#2F6BFF] transition {{ request()->is('profile*') ? 'text-[#2F6BFF] font-bold' : '' }}">
+          Membership &amp; Profil
+        </a>
+      @endauth
     </div>
 
-    <!-- Right User Status & Logout -->
-    <div class="flex items-center gap-3 shrink-0">
-      <a href="{{ route('profile') }}" class="flex items-center gap-2.5 p-1 rounded-full hover:bg-white/60 transition" title="Lihat Profil">
-        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-[#2F6BFF] to-[#3A4BD1] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-          {{ strtoupper(substr(Auth::user()->nama ?? 'U', 0, 1)) }}
-        </div>
-        <span class="hidden md:inline font-bold text-xs sm:text-sm text-[#1E2A78] max-w-[120px] truncate">
-          {{ Auth::user()->nama ?? 'Profil Saya' }}
-        </span>
-      </a>
+    <!-- Right User Status & Actions -->
+    <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      @auth
+        <a href="{{ route('profile') }}" class="flex items-center gap-2.5 p-1 rounded-full hover:bg-white/60 transition" title="Lihat Profil">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-[#2F6BFF] to-[#3A4BD1] text-white font-bold text-xs flex items-center justify-center shadow-xs">
+            {{ strtoupper(substr(Auth::user()->nama ?? 'U', 0, 1)) }}
+          </div>
+          <span class="hidden md:inline font-bold text-xs sm:text-sm text-[#1E2A78] max-w-[120px] truncate">
+            {{ Auth::user()->nama ?? 'Profil Saya' }}
+          </span>
+        </a>
 
-      <button type="button" 
-              onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
-              class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-[#EF4F5F] hover:bg-rose-500/10 transition">
-        Logout
-      </button>
-      <form id="logout-form" action="{{ route('logout') }}" method="POST" class="hidden">
-        @csrf
-      </form>
+        <button type="button"
+                onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
+                class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-[#EF4F5F] hover:bg-rose-500/10 transition">
+          Logout
+        </button>
+        <form id="logout-form" action="{{ route('logout') }}" method="POST" class="hidden">
+          @csrf
+        </form>
+      @else
+        <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-[#22B14C] border border-emerald-300/40">
+          Mode Tamu
+        </span>
+        <a href="{{ route('login') }}" class="px-3.5 py-1.5 rounded-full text-xs font-bold text-[#5B6478] hover:text-[#12162B] bg-white/70 border border-white/90 transition">
+          Login
+        </a>
+        <a href="{{ route('register') }}" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#2F6BFF] hover:bg-[#3A4BD1] text-white transition shadow-xs">
+          Daftar Member
+        </a>
+      @endauth
     </div>
   </div>
 </nav>

@@ -13,18 +13,37 @@ class Reservasi extends Model
     protected $primaryKey = 'id';
 
     protected $fillable = [
+        'kode_booking',
         'id_user',
+        'nama_pemesan',
+        'no_hp_pemesan',
         'id_lapangan',
         'tanggal',
         'jam_mulai',
         'jam_selesai',
         'total_harga',
         'discount_amount',
+        'biaya_admin',
         'status',
         'metode_pembayaran',
         'bukti_pembayaran',
         'catatan'
     ];
+
+    public function getNamaPemesanDisplayAttribute(): string
+    {
+        return $this->user->nama ?? $this->nama_pemesan ?? 'Tamu';
+    }
+
+    public function getNoHpDisplayAttribute(): string
+    {
+        return $this->user->no_hp ?? $this->no_hp_pemesan ?? '-';
+    }
+
+    public function isGuestBooking(): bool
+    {
+        return is_null($this->id_user);
+    }
 
     public function user()
     {

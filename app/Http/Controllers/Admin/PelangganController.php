@@ -15,7 +15,7 @@ class PelangganController extends Controller
         $pelanggan = User::query()
             ->where(function ($query) {
                 $query->whereNull('role')
-                    ->orWhere('role', '!=', 'admin');
+                    ->orWhereNotIn('role', ['admin', 'superadmin']);
             })
             ->orderBy('nama')
             ->paginate(10);

@@ -15,7 +15,11 @@ class IsAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (\Illuminate\Support\Facades\Auth::check() && in_array(\Illuminate\Support\Facades\Auth::user()->role, ['admin', 'superadmin'])) {
+        if (!\Illuminate\Support\Facades\Auth::check()) {
+            return redirect()->route('admin.login');
+        }
+
+        if (in_array(\Illuminate\Support\Facades\Auth::user()->role, ['admin', 'superadmin'])) {
             return $next($request);
         }
 

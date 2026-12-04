@@ -11,8 +11,6 @@ const estimasiMember = document.getElementById("estimasiMember");
 const buktiMembership = document.getElementById("buktiMembership");
 const buktiMembershipInfo = document.getElementById("buktiMembershipInfo");
 const btnDaftarMembership = document.getElementById("btnDaftarMembership");
-const namaPIC = document.getElementById("namaPIC");
-const kontakPIC = document.getElementById("kontakbtnToConfirmPIC");
 const stepItems = document.querySelectorAll(".step-item[data-step]");
 const stepPanels = document.querySelectorAll(".step-panel[data-step]");
 const btnToConfirm = document.getElementById("btnToConfirm");
@@ -84,12 +82,13 @@ function tampilkanNamaFile(inputFile, targetInfo) {
         : "Belum ada file dipilih.";
 }
 
-function setSummary(statusText) {
+function setSummary(statusText, overrideTotal = null) {
     const tanggal = document.getElementById("tanggalMain")?.value || "-";
     const jamMulai = document.getElementById("jamMain")?.value || "-";
     const jamSelesai = document.getElementById("jamSelesaiMain")?.value || "-";
     const selectedCourtRadio = document.querySelector('input[name="id_lapangan"]:checked');
     const namaLapangan = selectedCourtRadio?.dataset?.nama || window.CURRENT_LAPANGAN_NAMA || "Lapangan Utama";
+    const namaPemesanInput = document.getElementById("namaPemesan")?.value?.trim();
 
     let durasi = "-";
     if (jamMulai !== "-" && jamSelesai !== "-") {
@@ -99,13 +98,22 @@ function setSummary(statusText) {
     }
 
     const jamText = jamMulai !== "-" ? `${jamMulai} s/d ${jamSelesai}` : "-";
-    const estimasi = hitungEstimasi();
+    const estimasi = overrideTotal !== null ? overrideTotal : hitungEstimasi();
+
+    if (overrideTotal === null && !window.BASE_PAYMENT_TOTAL) {
+        window.BASE_PAYMENT_TOTAL = estimasi;
+    }
 
     if (!summaryList) {
         return;
     }
 
+    const pemesanItem = namaPemesanInput
+        ? `<li class="mb-2">Pemesan: <span class="badge text-bg-light border text-dark ms-1">${namaPemesanInput}</span></li>`
+        : "";
+
     summaryList.innerHTML = [
+        pemesanItem,
         `<li class="mb-2">Lapangan: <span class="badge text-bg-secondary ms-1">${namaLapangan}</span></li>`,
         `<li class="mb-2">Tanggal: <span class="badge text-bg-success ms-1">${tanggal}</span></li>`,
         `<li class="mb-2">Jam: <span class="badge text-bg-primary ms-1">${jamText}</span></li>`,
@@ -120,6 +128,7 @@ function setSummary(statusText) {
 
     if (summaryListFinal) {
         summaryListFinal.innerHTML = [
+            pemesanItem,
             `<li class="mb-2">Lapangan: <span class="badge text-bg-secondary ms-1">${namaLapangan}</span></li>`,
             `<li class="mb-2">Tanggal: <span class="badge text-bg-success ms-1">${tanggal}</span></li>`,
             `<li class="mb-2">Jam: <span class="badge text-bg-primary ms-1">${jamText}</span></li>`,
@@ -129,13 +138,16 @@ function setSummary(statusText) {
         ].join("");
     }
 
-    // Update Ringkasan Pembayaran di step 3 agar sama
-    const totalPembayaranElems = document.querySelectorAll(
-        '.step-panel[data-step="3"] .estimated-total strong',
-    );
-    totalPembayaranElems.forEach((el) => {
-        el.textContent = formatRupiah(estimasi);
-    });
+    if (typeof window.updateStep3PaymentTotals === "function") {
+        window.updateStep3PaymentTotals(window.BASE_PAYMENT_TOTAL || estimasi);
+    } else {
+        const totalPembayaranElems = document.querySelectorAll(
+            '.step-panel[data-step="3"] .estimated-total strong',
+        );
+        totalPembayaranElems.forEach((el) => {
+            el.textContent = formatRupiah(estimasi);
+        });
+    }
 }
 
 function updateCatatanPreview() {
@@ -197,7 +209,8 @@ function setStatus(text, badgeClass) {
 ["tanggalMain", "jamMain", "jamSelesaiMain", "durasiMain"].forEach((id) => {
     const element = document.getElementById(id);
     element?.addEventListener("change", () => {
-        setSummary("Menunggu konfirmasi");
+        window.BASE_PAYMENT_TOTAL = hitungEstimasi();
+        setSummary("Konfirmasi Pesanan");
     });
 });
 
@@ -205,49 +218,40 @@ document
     .getElementById("catatan")
     ?.addEventListener("input", updateCatatanPreview);
 
-setSummary("Menunggu konfirmasi");
+setSummary("Konfirmasi Pesanan");
 updateCatatanPreview();
 setStep(1);
 
-// Membership: hanya 1 paket, tidak perlu event listener paketMember
-
 buktiReservasi?.addEventListener("change", () => {
     tampilkanNamaFile(buktiReservasi, buktiReservasiInfo);
-    document.getElementById("buktiReservasiError").textContent = "";
-    document.getElementById("buktiReservasi").classList.remove("is-invalid");
+    const errEl = document.getElementById("buktiReservasiError");
+    if (errEl) errEl.textContent = "";
+    document.getElementById("buktiReservasi")?.classList.remove("is-invalid");
 });
 
 buktiMembership?.addEventListener("change", () => {
     tampilkanNamaFile(buktiMembership, buktiMembershipInfo);
 });
 
-
-
-
-// Di-comment atau dimatikan, karena kontrol ganti step sekarang ditangani dari respons backend (di reservasi.blade.php)
-// btnKonfirmasi?.addEventListener("click", () => {
-//    setSummary("Pesanan terkonfirmasi");
-//    setMaxStep(3);
-//    setStep(3);
-//});
-
 btnBayar?.addEventListener("click", () => {
-    if (!buktiReservasi?.files?.length) {
+    const metode = document.getElementById("metodeBayar")?.value;
+    if (metode !== "QRIS Dinamis" && !buktiReservasi?.files?.length) {
         alert("Silakan upload bukti pembayaran reservasi terlebih dahulu.");
         return;
     }
 
     const reservasiId = document.getElementById("reservasiId")?.value;
     if (!reservasiId) {
-        // Jangan teruskan setStatus ke tahap berikutnya jika submitnya gagal karena ID kosong
         return;
     }
-
-    // Transisi step 4 di-handle oleh fetch response di reservasi.blade.php
-    // agar tidak pindah step saat backend menolak (misalnya expired)
 });
 
 btnBatal?.addEventListener("click", () => {
+    const reservasiId = document.getElementById("reservasiId")?.value;
+    if (!reservasiId) {
+        setStep(1);
+        return;
+    }
     setSummary("Pesanan dibatalkan");
     setStatus(
         "Pesanan dibatalkan. Silakan pilih jadwal baru.",
@@ -258,14 +262,35 @@ btnBatal?.addEventListener("click", () => {
 });
 
 btnToConfirm?.addEventListener("click", () => {
+    const namaInput = document.getElementById("namaPemesan");
+    const hpInput = document.getElementById("noHpPemesan");
+    if (namaInput && !namaInput.value.trim()) {
+        alert("Silakan isi nama pemesan terlebih dahulu.");
+        namaInput.focus();
+        return;
+    }
+    if (hpInput && !hpInput.value.trim()) {
+        alert("Silakan isi nomor WhatsApp / HP terlebih dahulu.");
+        hpInput.focus();
+        return;
+    }
+
     const tanggal = document.getElementById("tanggalMain")?.value;
     if (!tanggal) {
         alert("Silakan pilih tanggal main terlebih dahulu.");
         return;
     }
 
+    const jamMain = document.getElementById("jamMain")?.value;
+    const jamSelesai = document.getElementById("jamSelesaiMain")?.value;
+    if (!jamMain || !jamSelesai) {
+        alert("Silakan pilih jam mulai dan jam selesai terlebih dahulu.");
+        return;
+    }
+
+    window.BASE_PAYMENT_TOTAL = hitungEstimasi();
     updateCatatanPreview();
-    setSummary("Menunggu konfirmasi");
+    setSummary("Konfirmasi Pesanan");
     setMaxStep(2);
     setStep(2);
 });
@@ -279,10 +304,7 @@ btnBackToStep2?.addEventListener("click", () => {
 });
 
 btnResetBooking?.addEventListener("click", () => {
-    setStatus("Pembayaran berhasil. Booking kamu aktif.", "text-bg-success");
-    setSummary("Menunggu konfirmasi");
-    stepState.max = 1;
-    setStep(1);
+    window.location.href = "/reservasi";
 });
 
 stepItems.forEach((item) => {
@@ -290,5 +312,3 @@ stepItems.forEach((item) => {
         setStep(item.dataset.step);
     });
 });
-
-

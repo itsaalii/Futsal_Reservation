@@ -123,7 +123,7 @@
       <a href="{{ route('home') }}" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-[#5B6478] hover:text-[#12162B] bg-white/70 hover:bg-white border border-white/80 transition shadow-2xs">
         Ke Website
       </a>
-      <a href="{{ route('login') }}" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-[#2F6BFF] hover:bg-[#3A4BD1] transition shadow-sm shadow-blue-500/25">
+      <a href="{{ route('admin.login') }}" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-[#2F6BFF] hover:bg-[#3A4BD1] transition shadow-sm shadow-blue-500/25">
         Login Admin
       </a>
     </div>
