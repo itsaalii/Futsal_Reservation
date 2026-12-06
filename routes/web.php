@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PenggajianController;
 use App\Http\Controllers\Admin\ReservasiController as AdminReservasiController;
 use App\Http\Controllers\Admin\ShiftController;
+use App\Http\Controllers\Admin\SopPenggajianController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\ReservasiController;
@@ -106,6 +107,9 @@ Route::middleware('auth')->group(function () {
             Route::delete('/shift/override/{id}', 'deleteOverride')->name('admin.shift.override.delete');
         });
 
+        // SOP & Info Gaji (Dapat diakses Pegawai/Admin & Superadmin)
+        Route::get('/sop-penggajian', [SopPenggajianController::class, 'index'])->name('admin.sop-penggajian');
+
         // Membership
         Route::controller(AdminMembershipController::class)->group(function () {
             Route::get('/membership', 'index')->name('admin.membership');
@@ -144,9 +148,13 @@ Route::middleware('auth')->group(function () {
             Route::controller(PenggajianController::class)->group(function () {
                 Route::get('/penggajian', 'index')->name('admin.penggajian');
                 Route::post('/penggajian/generate', 'generate')->name('admin.penggajian.generate');
+                Route::post('/penggajian/setting-potongan', 'updatePotonganSetting')->name('admin.penggajian.setting-potongan');
                 Route::post('/penggajian/{id}/bayar', 'bayar')->name('admin.penggajian.bayar');
                 Route::get('/penggajian/export', 'export')->name('admin.penggajian.export');
             });
+
+            // Edit SOP Penggajian (Superadmin Only)
+            Route::put('/sop-penggajian', [SopPenggajianController::class, 'update'])->name('admin.sop-penggajian.update');
 
             // Manajemen Akun Pegawai (Superadmin Only)
             Route::controller(PegawaiController::class)->group(function () {
@@ -155,6 +163,7 @@ Route::middleware('auth')->group(function () {
                 Route::post('/pegawai', 'store')->name('admin.pegawai.store');
                 Route::get('/pegawai/{id}/edit', 'edit')->name('admin.pegawai.edit');
                 Route::put('/pegawai/{id}', 'update')->name('admin.pegawai.update');
+                Route::patch('/pegawai/{id}/toggle-status', 'toggleStatus')->name('admin.pegawai.toggle-status');
                 Route::delete('/pegawai/{id}', 'destroy')->name('admin.pegawai.destroy');
             });
         });

@@ -25,11 +25,13 @@ class User extends Authenticatable
         'email',
         'status_member',
         'role',
+        'is_active',
         'id_lapangan',
         'rfid_uid',
         'gaji_pokok',
         'tunjangan',
         'tarif_per_shift',
+        'potongan_absen',
         'password',
         'membership_type',
         'membership_status',
@@ -84,6 +86,11 @@ class User extends Authenticatable
         return in_array($this->role, ['superadmin', 'admin']);
     }
 
+    public function isActive(): bool
+    {
+        return (bool) ($this->is_active ?? true);
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *
@@ -104,6 +111,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 }

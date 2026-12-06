@@ -20,6 +20,11 @@
         <div>
           <div class="text-xs font-bold text-[#5B6478] uppercase tracking-wider">Total Pegawai</div>
           <div class="text-2xl font-extrabold text-[#12162B]">{{ $totalPegawai }} <span class="text-xs font-semibold text-[#5B6478]">Orang</span></div>
+          <div class="text-[11px] font-semibold mt-0.5 flex items-center gap-2">
+            <span class="text-[#22B14C]">{{ $pegawaiAktif }} Aktif</span>
+            <span class="text-[#8A93A6]">•</span>
+            <span class="{{ $pegawaiNonaktif > 0 ? 'text-[#EF4F5F]' : 'text-[#5B6478]' }}">{{ $pegawaiNonaktif }} Nonaktif</span>
+          </div>
         </div>
       </div>
 
@@ -111,7 +116,13 @@
           @endforeach
         </select>
 
-        @if($search || $lapanganFilter)
+        <select name="status" onchange="this.form.submit()" class="bg-white/70 backdrop-blur-md rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#12162B] border border-white/80 focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 focus:bg-white transition">
+          <option value="">Semua Status</option>
+          <option value="aktif" {{ $statusFilter === 'aktif' ? 'selected' : '' }}>Aktif</option>
+          <option value="nonaktif" {{ $statusFilter === 'nonaktif' ? 'selected' : '' }}>Nonaktif</option>
+        </select>
+
+        @if($search || $lapanganFilter || $statusFilter)
           <a href="{{ route('admin.pegawai') }}" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/60 hover:bg-white text-[#5B6478] border border-white/80 flex items-center justify-center transition">
             Reset
           </a>
@@ -128,20 +139,21 @@
               <th class="py-3.5 px-4">Penugasan Lapangan</th>
               <th class="py-3.5 px-4">Kartu RFID</th>
               <th class="py-3.5 px-4">Standar Penggajian</th>
+              <th class="py-3.5 px-4">Status Akun</th>
               <th class="py-3.5 px-4 text-center">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-white/60">
             @forelse($pegawais as $pegawai)
-              <tr class="hover:bg-white/60 transition">
+              <tr class="hover:bg-white/60 transition {{ !$pegawai->isActive() ? 'opacity-70 bg-slate-50/40' : '' }}">
                 <td class="py-4 px-4 font-bold">
                   <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2F6BFF] to-[#3A4BD1] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
+                    <div class="w-10 h-10 rounded-xl {{ $pegawai->isActive() ? 'bg-gradient-to-tr from-[#2F6BFF] to-[#3A4BD1]' : 'bg-slate-400' }} text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                       {{ strtoupper(substr($pegawai->nama, 0, 1)) }}
                     </div>
                     <div>
                       <div class="font-extrabold text-[#12162B] text-sm">{{ $pegawai->nama }}</div>
-                      <div class="text-[11px] font-medium text-[#2F6BFF]">Admin Operasional</div>
+                      <div class="text-[11px] font-medium {{ $pegawai->isActive() ? 'text-[#2F6BFF]' : 'text-[#5B6478]' }}">Admin Operasional</div>
                     </div>
                   </div>
                 </td>
@@ -178,15 +190,49 @@
                     <div><span class="text-[#5B6478]">Gaji Pokok:</span> <strong class="text-[#12162B]">Rp{{ number_format($pegawai->gaji_pokok ?: 2500000, 0, ',', '.') }}</strong></div>
                     <div><span class="text-[#5B6478]">Tunjangan:</span> <strong class="text-[#12162B]">Rp{{ number_format($pegawai->tunjangan ?: 300000, 0, ',', '.') }}</strong></div>
                     <div><span class="text-[#5B6478]">Shift:</span> <strong class="text-[#2F6BFF]">Rp{{ number_format($pegawai->tarif_per_shift ?: 50000, 0, ',', '.') }}</strong></div>
+                    <div><span class="text-[#5B6478]">Potongan Alpha:</span> <strong class="text-[#EF4F5F]">Rp{{ number_format($pegawai->potongan_absen ?? 50000, 0, ',', '.') }}</strong></div>
                   </div>
                 </td>
+                <td class="py-4 px-4">
+                  @if($pegawai->isActive())
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-[#22B14C] border border-emerald-500/20">
+                      <span class="w-1.5 h-1.5 rounded-full bg-[#22B14C]"></span>
+                      Aktif
+                    </span>
+                  @else
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-[#EF4F5F] border border-rose-500/20">
+                      <span class="w-1.5 h-1.5 rounded-full bg-[#EF4F5F]"></span>
+                      Nonaktif
+                    </span>
+                  @endif
+                </td>
                 <td class="py-4 px-4 text-center">
-                  <div class="flex items-center justify-center gap-2">
+                  <div class="flex items-center justify-center gap-1.5">
                     <a href="{{ route('admin.pegawai.edit', $pegawai->id) }}" class="p-2 rounded-xl text-[#2F6BFF] hover:bg-blue-500/10 transition" title="Edit Akun Pegawai">
                       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                       </svg>
                     </a>
+
+                    <form action="{{ route('admin.pegawai.toggle-status', $pegawai->id) }}" method="POST" data-confirm="{{ $pegawai->isActive() ? "Apakah Anda yakin ingin menonaktifkan akun pegawai {$pegawai->nama}? Pegawai tidak akan bisa login atau melakukan absensi RFID." : "Aktifkan kembali akun pegawai {$pegawai->nama}?" }}" onsubmit="return confirm(this.dataset.confirm);" class="inline">
+                      @csrf
+                      @method('PATCH')
+                      @if($pegawai->isActive())
+                        <button type="submit" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-700 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition inline-flex items-center gap-1" title="Nonaktifkan Akun Pegawai">
+                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                          </svg>
+                          <span>Nonaktifkan</span>
+                        </button>
+                      @else
+                        <button type="submit" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#22B14C] bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition inline-flex items-center gap-1" title="Aktifkan Kembali Akun Pegawai">
+                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          <span>Aktifkan</span>
+                        </button>
+                      @endif
+                    </form>
 
                     <form action="{{ route('admin.pegawai.destroy', $pegawai->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun pegawai {{ $pegawai->nama }}?');" class="inline">
                       @csrf
@@ -202,7 +248,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="6" class="py-10 text-center text-[#5B6478]">
+                <td colspan="7" class="py-10 text-center text-[#5B6478]">
                   <div class="flex flex-col items-center justify-center gap-2">
                     <svg class="w-10 h-10 text-[#8A93A6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />

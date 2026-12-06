@@ -77,6 +77,17 @@
                 </label>
                 <input type="password" name="password" placeholder="Masukkan password baru jika ingin diganti" class="w-full bg-white/70 backdrop-blur-md rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#12162B] border border-white/80 focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 focus:bg-white transition" />
               </div>
+
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-[#12162B] mb-1.5">
+                  Status Akun Pegawai
+                </label>
+                <select name="is_active" class="w-full bg-white/70 backdrop-blur-md rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#12162B] border border-white/80 focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 focus:bg-white transition">
+                  <option value="1" {{ old('is_active', $pegawai->isActive() ? '1' : '0') == '1' ? 'selected' : '' }}>Aktif (Dapat login, kelola kasir, & absen RFID)</option>
+                  <option value="0" {{ old('is_active', $pegawai->isActive() ? '1' : '0') == '0' ? 'selected' : '' }}>Nonaktif (Login, akses panel, & absen RFID diblokir)</option>
+                </select>
+                <p class="text-[11px] text-[#5B6478] mt-1">Menonaktifkan akun mempertahankan riwayat absensi & penggajian tanpa menghapus data pegawai.</p>
+              </div>
             </div>
           </div>
 
@@ -119,7 +130,7 @@
           <!-- Bagian 3: Konfigurasi Gaji Pegawai -->
           <div class="pt-4 border-t border-white/60">
             <h3 class="text-xs font-extrabold text-[#2F6BFF] uppercase tracking-wider mb-3">3. Konfigurasi Standar Penggajian</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label class="block text-xs font-bold text-[#12162B] mb-1.5">
                   Gaji Pokok (Rp)
@@ -140,7 +151,15 @@
                 </label>
                 <input type="number" name="tarif_per_shift" value="{{ old('tarif_per_shift', $pegawai->tarif_per_shift ?: 50000) }}" min="0" step="5000" class="w-full bg-white/70 backdrop-blur-md rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#12162B] border border-white/80 focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 focus:bg-white transition" />
               </div>
+
+              <div>
+                <label class="block text-xs font-bold text-[#12162B] mb-1.5">
+                  Potongan Alpha / Shift (Rp)
+                </label>
+                <input type="number" name="potongan_absen" value="{{ old('potongan_absen', $pegawai->potongan_absen ?? 50000) }}" min="0" step="5000" class="w-full bg-white/70 backdrop-blur-md rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#12162B] border border-white/80 focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 focus:bg-white transition" />
+              </div>
             </div>
+            <p class="text-[11px] text-[#5B6478] mt-1.5">Gaji pokok akan dikurangi sebesar nominal Potongan Alpha setiap kali pegawai tidak masuk pada shift terjadwalnya.</p>
           </div>
 
           <!-- Buttons -->

@@ -52,16 +52,41 @@
         </div>
       @endif
 
-      <!-- Filter Periode Bulan -->
-      <form method="GET" action="{{ route('admin.penggajian') }}" class="my-5 flex flex-wrap items-end gap-3 max-w-md">
-        <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-bold text-[#5B6478] uppercase tracking-wider mb-1.5">Pilih Periode Penggajian:</label>
-          <input type="month" name="periode" class="w-full px-3.5 py-2 rounded-xl border border-white/80 text-sm focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 bg-white/70" value="{{ $periode }}" onchange="this.form.submit()">
+      @if($errors->any())
+        <div class="mt-4 bg-rose-500/10 border border-rose-300/40 text-[#EF4F5F] rounded-2xl p-4 text-sm">
+          <ul class="list-disc pl-4 space-y-1">
+            @foreach($errors->all() as $error)
+              <li>{{ $error }}</li>
+            @endforeach
+          </ul>
         </div>
-        <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#12162B] hover:bg-slate-800 text-white transition">
-          Terapkan
-        </button>
-      </form>
+      @endif
+
+      <!-- Filter Periode & Pengaturan Potongan Tidak Masuk -->
+      <div class="my-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        <form method="GET" action="{{ route('admin.penggajian') }}" class="lg:col-span-5 flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-bold text-[#5B6478] uppercase tracking-wider mb-1.5">Pilih Periode Penggajian:</label>
+            <input type="month" name="periode" class="w-full px-3.5 py-2 rounded-xl border border-white/80 text-sm focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 bg-white/70" value="{{ $periode }}" onchange="this.form.submit()">
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#12162B] hover:bg-slate-800 text-white transition">
+            Terapkan
+          </button>
+        </form>
+
+        <form method="POST" action="{{ route('admin.penggajian.setting-potongan') }}" class="lg:col-span-7 bg-white/55 backdrop-blur-md rounded-2xl border border-white/80 p-3.5 flex flex-col sm:flex-row sm:items-end gap-3">
+          @csrf
+          <input type="hidden" name="periode" value="{{ $periode }}">
+          <div class="flex-1">
+            <label class="block text-xs font-bold text-[#5B6478] uppercase tracking-wider mb-1">Potongan Tidak Masuk Shift / Hari (Rp):</label>
+            <input type="number" name="potongan_absen" value="{{ old('potongan_absen', $defaultPotonganAbsen) }}" min="0" step="5000" required class="w-full px-3.5 py-2 rounded-xl border border-white/80 text-sm font-semibold text-[#12162B] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 bg-white/80" />
+            <p class="text-[11px] text-[#5B6478] mt-1">Berlaku untuk seluruh pegawai (atau atur per pegawai di menu Kelola Pegawai).</p>
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition shrink-0 shadow-2xs">
+            Simpan Potongan
+          </button>
+        </form>
+      </div>
 
       <!-- KPI Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -105,9 +130,10 @@
             <tr class="border-b border-slate-100 bg-slate-50/70 text-slate-600 font-semibold text-xs uppercase tracking-wider">
               <th class="py-3 px-5 sm:px-6">Pegawai</th>
               <th class="py-3 px-4">Lapangan Tugas</th>
-              <th class="py-3 px-4">Kehadiran (Shift)</th>
+              <th class="py-3 px-4">Kehadiran & Alpha</th>
               <th class="py-3 px-4">Gaji Pokok</th>
               <th class="py-3 px-4">Tunjangan</th>
+              <th class="py-3 px-4">Potongan</th>
               <th class="py-3 px-4">Total Gaji</th>
               <th class="py-3 px-4">Status</th>
               <th class="py-3 px-5 sm:px-6 text-right">Aksi</th>
@@ -126,12 +152,26 @@
                   </span>
                 </td>
                 <td class="py-3.5 px-4">
-                  <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
-                    {{ $gaji->total_kehadiran }} Shift Hadir
-                  </span>
+                  <div class="flex flex-col items-start gap-1">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                      {{ $gaji->total_kehadiran }} Shift Hadir
+                    </span>
+                    @if(($gaji->total_tidak_masuk ?? 0) > 0)
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        {{ $gaji->total_tidak_masuk }} Tidak Masuk
+                      </span>
+                    @endif
+                  </div>
                 </td>
                 <td class="py-3.5 px-4 text-slate-600">Rp {{ number_format($gaji->gaji_pokok, 0, ',', '.') }}</td>
                 <td class="py-3.5 px-4 text-slate-600">Rp {{ number_format($gaji->tunjangan, 0, ',', '.') }}</td>
+                <td class="py-3.5 px-4">
+                  @if($gaji->potongan > 0)
+                    <span class="font-semibold text-rose-600">- Rp {{ number_format($gaji->potongan, 0, ',', '.') }}</span>
+                  @else
+                    <span class="text-slate-400">Rp 0</span>
+                  @endif
+                </td>
                 <td class="py-3.5 px-4 font-bold text-teal-700 text-base">
                   Rp {{ number_format($gaji->total_gaji, 0, ',', '.') }}
                 </td>
@@ -186,6 +226,7 @@
                           <div class="flex justify-between"><span class="text-slate-500">Jabatan:</span><span class="text-slate-700">Pegawai ({{ $gaji->user->lapangan ? $gaji->user->lapangan->nama : 'Umum' }})</span></div>
                           <div class="flex justify-between"><span class="text-slate-500">Periode:</span><span class="text-slate-700">{{ \Carbon\Carbon::createFromFormat('Y-m', $gaji->periode)->translatedFormat('F Y') }}</span></div>
                           <div class="flex justify-between"><span class="text-slate-500">Total Kehadiran:</span><span class="font-bold text-teal-700">{{ $gaji->total_kehadiran }} Shift</span></div>
+                          <div class="flex justify-between"><span class="text-slate-500">Tidak Masuk Shift:</span><span class="font-bold {{ ($gaji->total_tidak_masuk ?? 0) > 0 ? 'text-rose-600' : 'text-slate-700' }}">{{ $gaji->total_tidak_masuk ?? 0 }} Shift</span></div>
                         </div>
 
                         <div class="space-y-2 text-xs">
@@ -194,16 +235,16 @@
                             <span class="text-slate-600">Gaji Pokok</span>
                             <span class="font-semibold text-ink">Rp {{ number_format($gaji->gaji_pokok, 0, ',', '.') }}</span>
                           </div>
+                          @if($gaji->potongan > 0)
+                            <div class="flex justify-between py-1 border-b border-slate-100 text-rose-600">
+                              <span>Potongan Gaji Pokok ({{ $gaji->total_tidak_masuk ?? 0 }}x Tidak Masuk)</span>
+                              <span class="font-semibold">- Rp {{ number_format($gaji->potongan, 0, ',', '.') }}</span>
+                            </div>
+                          @endif
                           <div class="flex justify-between py-1 border-b border-slate-100">
                             <span class="text-slate-600">Tunjangan Kehadiran</span>
                             <span class="font-semibold text-ink">Rp {{ number_format($gaji->tunjangan, 0, ',', '.') }}</span>
                           </div>
-                          @if($gaji->potongan > 0)
-                            <div class="flex justify-between py-1 border-b border-slate-100 text-rose-600">
-                              <span>Potongan</span>
-                              <span class="font-semibold">- Rp {{ number_format($gaji->potongan, 0, ',', '.') }}</span>
-                            </div>
-                          @endif
                           <div class="flex justify-between pt-2 text-sm font-bold text-teal-800">
                             <span>Total Diterima</span>
                             <span>Rp {{ number_format($gaji->total_gaji, 0, ',', '.') }}</span>
@@ -229,7 +270,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="8" class="py-8 text-center text-slate-400">
+                <td colspan="9" class="py-8 text-center text-slate-400">
                   Belum ada data rekapitulasi gaji untuk periode ini. Silakan klik tombol <strong>"Hitung Ulang Kehadiran & Gaji"</strong> di atas.
                 </td>
               </tr>

@@ -106,6 +106,15 @@
           </svg>
           <span>Shift Pegawai</span>
         </a>
+
+        <!-- SOP & Info Gaji -->
+        <a href="{{ route('admin.sop-penggajian') }}" 
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition {{ request()->is('admin/sop-penggajian*') ? 'bg-white text-[#2F6BFF] shadow-[0_4px_12px_rgba(47,107,255,0.12)] border border-white/80' : 'text-[#5B6478] hover:text-[#12162B] hover:bg-white/45' }}">
+          <svg class="w-5 h-5 {{ request()->is('admin/sop-penggajian*') ? 'text-[#2F6BFF]' : 'text-[#5B6478]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>SOP & Info Gaji</span>
+        </a>
       </div>
     </div>
 

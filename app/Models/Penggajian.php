@@ -15,6 +15,7 @@ class Penggajian extends Model
         'id_user',
         'periode',
         'total_kehadiran',
+        'total_tidak_masuk',
         'gaji_pokok',
         'tunjangan',
         'potongan',

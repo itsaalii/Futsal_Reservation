@@ -51,6 +51,13 @@ class AbsensiController extends Controller
             ], 404);
         }
 
+        if (!$user->isActive()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun pegawai (' . $user->nama . ') sedang dinonaktifkan dan tidak dapat melakukan absensi.',
+            ], 403);
+        }
+
         // Cari informasi lapangan & shift pegawai hari ini
         $idLapangan = $user->id_lapangan;
         $namaShift = 'Shift Reguler';

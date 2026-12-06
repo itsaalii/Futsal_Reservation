@@ -53,8 +53,8 @@ class ShiftController extends Controller
             }
         }
 
-        // Daftar pegawai (role admin)
-        $pegawaiList = User::where('role', 'admin')->get();
+        // Daftar pegawai aktif (role admin)
+        $pegawaiList = User::where('role', 'admin')->where('is_active', true)->get();
 
         return view('pages.admin.shift', compact(
             'lapangans',
@@ -87,6 +87,11 @@ class ShiftController extends Controller
         $user = Auth::user();
         if ($user->isAdmin() && $user->id_lapangan != $validated['id_lapangan']) {
             return redirect()->back()->with('error', 'Anda hanya berhak merubah shift untuk lapangan yang ditugaskan kepada Anda.');
+        }
+
+        $targetPegawai = User::find($validated['id_user']);
+        if (!$targetPegawai || !$targetPegawai->isActive()) {
+            return redirect()->back()->with('error', 'Pegawai yang dipilih sedang dinonaktifkan dan tidak dapat dijadwalkan.');
         }
 
         JadwalShift::updateOrCreate(
@@ -146,6 +151,11 @@ class ShiftController extends Controller
             'hari' => 'required|in:senin,selasa,rabu,kamis,jumat,sabtu,minggu',
             'shift' => 'required|in:pagi - siang,siang - malam,malam - pagi',
         ]);
+
+        $targetPegawai = User::find($validated['id_user']);
+        if (!$targetPegawai || !$targetPegawai->isActive()) {
+            return redirect()->back()->with('error', 'Pegawai yang dipilih sedang dinonaktifkan dan tidak dapat dijadwalkan.');
+        }
 
         DefaultShift::updateOrCreate(
             [

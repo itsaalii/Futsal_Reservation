@@ -40,7 +40,10 @@ class ShiftService
         if ($overrides->isNotEmpty()) {
             return [
                 'is_override' => true,
-                'petugas' => $overrides->where('status', 'aktif')->values(),
+                'petugas' => $overrides
+                    ->where('status', 'aktif')
+                    ->filter(fn ($item) => $item->user && $item->user->isActive())
+                    ->values(),
                 'semua_jadwal' => $overrides,
             ];
         }
@@ -54,7 +57,9 @@ class ShiftService
 
         return [
             'is_override' => false,
-            'petugas' => $defaultShifts,
+            'petugas' => $defaultShifts
+                ->filter(fn ($item) => $item->user && $item->user->isActive())
+                ->values(),
             'semua_jadwal' => $defaultShifts,
         ];
     }
