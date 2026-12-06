@@ -116,44 +116,82 @@
                 }, 1000);
             };
 
+            // Helper update total pembayaran di Step 3 (termasuk tax Rp1.000 untuk QRIS Dinamis)
+            window.BASE_PAYMENT_TOTAL = {{ $unpaidReservasi ? (int) $unpaidReservasi->total_harga : 0 }};
+            window.updateStep3PaymentTotals = function(baseTotal) {
+                if (typeof baseTotal === 'number' && !isNaN(baseTotal)) {
+                    window.BASE_PAYMENT_TOTAL = baseTotal;
+                }
+                const base = Number(window.BASE_PAYMENT_TOTAL || 0);
+                const metode = document.getElementById('metodeBayar')?.value || 'Transfer Bank';
+                const tax = (metode === 'QRIS Dinamis') ? 1000 : 0;
+                const grandTotal = base + tax;
+
+                const fmt = (n) => "Rp" + new Intl.NumberFormat("id-ID").format(n);
+
+                const subtotalEl = document.getElementById('subtotalPembayaranDisplay');
+                const taxRow = document.getElementById('taxQrisDinamisRow');
+                const totalEl = document.getElementById('totalPembayaranDisplay');
+                const dinamisNominalEl = document.getElementById('qrisDinamisNominal');
+
+                if (subtotalEl) subtotalEl.textContent = fmt(base);
+                if (taxRow) taxRow.classList.toggle('d-none', tax === 0);
+                if (totalEl) totalEl.textContent = fmt(grandTotal);
+                if (dinamisNominalEl) dinamisNominalEl.textContent = fmt(grandTotal);
+            };
+
+            function copyRekening(text) {
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        toastr.success('Nomor rekening disalin: ' + text);
+                    });
+                }
+            }
+
             document.addEventListener("DOMContentLoaded", function() {
                 const mtBayar = document.getElementById("metodeBayar");
-                const qrisBox = document.getElementById("qrisBox");
+                const transferBox = document.getElementById("transferBox");
+                const qrisStatisBox = document.getElementById("qrisStatisBox");
+                const qrisDinamisBox = document.getElementById("qrisDinamisBox");
+                const uploadProofContainer = document.getElementById("uploadProofContainer");
+                const btnBayarText = document.getElementById("btnBayarText");
 
-                if (mtBayar && qrisBox) {
-                    mtBayar.addEventListener("change", function() {
-                        if (this.value === "QRIS") {
-                            qrisBox.classList.remove("d-none");
-                        } else {
-                            qrisBox.classList.add("d-none");
-                        }
-                    });
-                    
-                    // Trigger load awal kalau default udah QRIS
-                    mtBayar.dispatchEvent(new Event('change'));
-                }
-                
-                // Cek jika ada unfinished payment saat render awal
-                const unpaidId = "{{ $unpaidReservasi ? $unpaidReservasi->id : '' }}";
-                const unpaidTotal = "{{ $unpaidReservasi ? $unpaidReservasi->total_harga : '' }}";
-                
-                if (unpaidId) {
-                    // Trigger setSummary supaya data durasi, jam dan semuanya muncul di Card Samping Kanan
-                    if(typeof setSummary === 'function'){
-                        setSummary('Menunggu pembayaran (Bukti Tagihan)');
+                function updatePaymentMethodUI() {
+                    if (!mtBayar) return;
+                    const val = mtBayar.value;
+
+                    transferBox?.classList.toggle("d-none", val !== "Transfer Bank");
+                    qrisStatisBox?.classList.toggle("d-none", val !== "QRIS Statis");
+                    qrisDinamisBox?.classList.toggle("d-none", val !== "QRIS Dinamis");
+                    uploadProofContainer?.classList.toggle("d-none", val === "QRIS Dinamis");
+
+                    if (btnBayarText) {
+                        btnBayarText.textContent = (val === "QRIS Dinamis")
+                            ? "Bayar Sekarang (Verifikasi Otomatis)"
+                            : "Upload Bukti & Bayar";
                     }
 
-                    // Set parameter JS
+                    window.updateStep3PaymentTotals();
+                }
+
+                if (mtBayar) {
+                    mtBayar.addEventListener("change", updatePaymentMethodUI);
+                    updatePaymentMethodUI();
+                }
+
+                // Cek jika ada unfinished payment saat render awal
+                const unpaidId = "{{ $unpaidReservasi ? $unpaidReservasi->id : '' }}";
+                const unpaidTotal = Number("{{ $unpaidReservasi ? (int) $unpaidReservasi->total_harga : 0 }}");
+
+                if (unpaidId) {
+                    window.BASE_PAYMENT_TOTAL = unpaidTotal;
+                    if (typeof setSummary === 'function') {
+                        setSummary('Menunggu Pembayaran', unpaidTotal);
+                    }
+
                     window.currentUnpaidId = unpaidId;
-                    
-                    // Update tampilan nominal jika ada element-nya
-                    const totalPembayaranElems = document.querySelectorAll(
-                        '.step-panel[data-step="3"] .estimated-total strong',
-                    );
-                    totalPembayaranElems.forEach((el) => {
-                        el.textContent = "Rp" + new Intl.NumberFormat("id-ID").format(unpaidTotal);
-                    });
-                    
+                    window.updateStep3PaymentTotals(unpaidTotal);
+
                     // Otomatis buka step ke 3
                     if (typeof setStep === 'function' && typeof setMaxStep === 'function') {
                         setMaxStep(3);
@@ -170,31 +208,6 @@
                         }
                     }
                 }
-                
-                // Interaksi tombol bayar di tabel riwayat
-                const btnRiwayatList = document.querySelectorAll('.btn-bayar-riwayat');
-                btnRiwayatList.forEach(btn => {
-                    btn.addEventListener('click', function(e) {
-                        e.preventDefault();
-                        const id = this.getAttribute('data-id');
-                        const total = this.getAttribute('data-total');
-                        
-                        document.getElementById('reservasiId').value = id;
-                        
-                        // Update total nominal step 3
-                        const h3Elems = document.querySelectorAll('.step-panel[data-step="3"] .estimated-total strong');
-                        h3Elems.forEach((el) => {
-                            el.textContent = "Rp" + new Intl.NumberFormat("id-ID").format(total);
-                        });
-                        
-                        // Arahkan ke step 3 (scroll ke atas gais)
-                        if (typeof setStep === 'function' && typeof setMaxStep === 'function') {
-                            setMaxStep(3);
-                            setStep(3);
-                            document.getElementById('bookingSteps').scrollIntoView({ behavior: 'smooth' });
-                        }
-                    });
-                });
             });
         </script>
     @endpush
@@ -219,10 +232,10 @@
                         </div>
                     </div>
                     <div class="pitch-steps">
-                        <span class="pitch-step">Tanggal & Jam</span>
-                        <span class="pitch-step">Durasi</span>
-                        <span class="pitch-step">Konfirmasi</span>
-                        <span class="pitch-step">Bayar</span>
+                        <span class="pitch-step">1. Pilih Jadwal</span>
+                        <span class="pitch-step">2. Konfirmasi Pesanan</span>
+                        <span class="pitch-step">3. Pembayaran</span>
+                        <span class="pitch-step">4. Status Booking</span>
                     </div>
                 </div>
             </section>
@@ -278,18 +291,51 @@
                                     <div class="col-12 mb-3">
                                         @if($unpaidReservasi)
                                             <div class="alert alert-danger mb-0">
-                                                <strong>Belum Dibayar!</strong> Anda memiliki pesanan yang belum dibayar. <br>
-                                                Silakan selesaikan pembayaran terlebih dahulu sebelum membuat jadwal baru.
+                                                <strong>Menunggu Pembayaran!</strong> Anda memiliki pesanan yang belum dibayar. <br>
+                                                Silakan selesaikan pembayaran terlebih dahulu pada langkah Pembayaran sebelum membuat jadwal baru.
                                             </div>
                                         @else
                                             <div class="form-hint-card">
-                                                <strong>Mulai dari sini:</strong> isi tanggal, jam, dan durasi.
-                                                Ringkasan pesanan akan muncul di langkah berikutnya.
+                                                <strong>Mulai dari sini:</strong>
+                                                @guest
+                                                    isi identitas singkat (tanpa perlu buat akun), pilih lapangan, tanggal, dan jam main.
+                                                @else
+                                                    isi tanggal, jam, dan durasi. Ringkasan pesanan akan muncul di langkah berikutnya.
+                                                @endguest
                                             </div>
                                         @endif
                                     </div>
                                     <div class="col-12">
                                         <div class="booking-input-group row g-3">
+                                            @guest
+                                                <div class="col-12">
+                                                    <div class="p-3 rounded-3 bg-primary-50 border border-primary-200 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+                                                        <span>
+                                                            <i class="bi bi-person-check-fill text-primary me-1"></i>
+                                                            <strong>Booking Tanpa Akun:</strong> Cukup isi nama &amp; nomor WhatsApp Anda, tidak perlu mendaftar akun.
+                                                        </span>
+                                                        <a href="{{ route('login') }}" class="text-primary fw-bold text-decoration-none">Punya akun Member? Login</a>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label fw-semibold" for="namaPemesan">
+                                                        Nama Pemesan / Tim <span class="text-danger">*</span>
+                                                    </label>
+                                                    <input type="text" class="form-control" id="namaPemesan" name="nama_pemesan"
+                                                        value="{{ $unpaidReservasi ? $unpaidReservasi->nama_pemesan : old('nama_pemesan') }}"
+                                                        placeholder="Contoh: Budi / Tim Garuda"
+                                                        {{ $unpaidReservasi ? 'disabled' : 'required' }} />
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label fw-semibold" for="noHpPemesan">
+                                                        No. WhatsApp / HP <span class="text-danger">*</span>
+                                                    </label>
+                                                    <input type="text" class="form-control" id="noHpPemesan" name="no_hp_pemesan"
+                                                        value="{{ $unpaidReservasi ? $unpaidReservasi->no_hp_pemesan : old('no_hp_pemesan') }}"
+                                                        placeholder="Contoh: 081234567890"
+                                                        {{ $unpaidReservasi ? 'disabled' : 'required' }} />
+                                                </div>
+                                            @endguest
                                             <div class="col-12">
                                                 <label class="form-label fw-bold mb-2">
                                                     Pilih Lapangan Futsal <span class="text-danger">*</span>
@@ -381,7 +427,7 @@
                                         <li>Tanggal: -</li>
                                         <li>Jam: -</li>
                                         <li>Durasi: -</li>
-                                        <li>Status: Menunggu konfirmasi</li>
+                                        <li>Status: Konfirmasi Pesanan</li>
                                     </ul>
                                     <div class="estimated-total mb-3">
                                         Estimasi Total
@@ -417,32 +463,99 @@
                             </div>
                             <div class="step-panel" data-step="3">
                                 <div class="form-hint-card mb-4">
-                                    <strong>Pembayaran:</strong> Selesaikan transfer sesuai nominal dan upload bukti pembayaran untuk mengonfirmasi reservasi.
+                                    <strong>Pembayaran:</strong> Pilih metode pembayaran. Untuk Transfer Bank &amp; QRIS Statis unggah bukti pembayaran (konfirmasi admin). Untuk QRIS Dinamis verifikasi otomatis tanpa cek admin (+biaya layanan Rp1.000).
                                 </div>
                                 <div class="order-summary mb-4">
                                     <h3 class="h5 mb-3 fw-bold text-dark"><i class="bi bi-wallet2 me-2 text-primary"></i>Pembayaran Reservasi</h3>
-                                    <div class="estimated-total mb-3">
-                                        Total Pembayaran
-                                        <strong>Rp120.000</strong>
+
+                                    <div class="bg-white border rounded-3 p-3 mb-3 small">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-secondary">Subtotal Sewa Lapangan</span>
+                                            <strong id="subtotalPembayaranDisplay">Rp120.000</strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-1 text-primary d-none" id="taxQrisDinamisRow">
+                                            <span>Biaya Layanan / Tax QRIS Dinamis</span>
+                                            <strong>+ Rp1.000</strong>
+                                        </div>
+                                        <hr class="my-2">
+                                        <div class="estimated-total d-flex justify-content-between align-items-center mb-0">
+                                            <span class="fw-bold">Total Pembayaran</span>
+                                            <strong id="totalPembayaranDisplay">Rp120.000</strong>
+                                        </div>
                                     </div>
+
                                     <div
                                         class="alert alert-danger py-2 small d-none"
                                         id="paymentCountdown"
                                         data-expiry="{{ $unpaidReservasi ? \Carbon\Carbon::parse($unpaidReservasi->created_at)->addHour()->toIso8601String() : '' }}">
-                                        <div class="fw-semibold"><i class="bi bi-clock-history me-1"></i>Batas Upload Bukti Pembayaran</div>
+                                        <div class="fw-semibold"><i class="bi bi-clock-history me-1"></i>Batas Waktu Pembayaran</div>
                                         <div data-countdown-text>Sisa waktu: -</div>
                                     </div>
+
                                     <div class="mb-3">
                                         <label class="form-label fw-semibold" for="metodeBayar">Metode Pembayaran</label>
                                         <select class="form-select" id="metodeBayar" name="metode_pembayaran">
-                                            <option value="QRIS">QRIS</option>
+                                            <option value="Transfer Bank">Transfer Bank (Verifikasi Admin)</option>
+                                            <option value="QRIS Statis">QRIS Statis (Verifikasi Admin)</option>
+                                            <option value="QRIS Dinamis">QRIS Dinamis (Otomatis Lunas, +Tax Rp1.000)</option>
                                         </select>
                                     </div>
-                                    <div class="mb-3 d-none text-center p-4 sm:p-5 border rounded-4 bg-light shadow-2xs" id="qrisBox">
-                                        <p class="mb-3 fw-bold text-dark">Scan QRIS Berikut untuk Pembayaran:</p>
-                                        <img src="{{ asset('assets/img/qris.png') }}" alt="QRIS Futsal" class="img-fluid rounded-3 border bg-white p-2 shadow-xs" style="max-height: 250px;">
+
+                                    <!-- Transfer Bank Box -->
+                                    <div class="mb-3 d-none p-4 border rounded-4 bg-light shadow-2xs" id="transferBox">
+                                        <p class="mb-2 fw-bold text-dark"><i class="bi bi-bank me-1 text-primary"></i> Rekening Transfer Bank Tujuan:</p>
+                                        <div class="row g-2 small">
+                                            <div class="col-sm-6">
+                                                <div class="bg-white border rounded-3 p-3 d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <div class="fw-bold text-primary">Bank BCA</div>
+                                                        <div class="font-monospace fw-bold fs-6 text-dark">1234567890</div>
+                                                        <div class="text-secondary">a.n. Jaya Futsal Arena</div>
+                                                    </div>
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyRekening('1234567890')">Salin</button>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <div class="bg-white border rounded-3 p-3 d-flex justify-content-between align-items-center">
+                                                    <div>
+                                                        <div class="fw-bold text-primary">Bank BRI</div>
+                                                        <div class="font-monospace fw-bold fs-6 text-dark">098765432100</div>
+                                                        <div class="text-secondary">a.n. Jaya Futsal Arena</div>
+                                                    </div>
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyRekening('098765432100')">Salin</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <small class="text-secondary d-block mt-2">
+                                            Silakan transfer sesuai nominal lalu unggah bukti transfer di bawah ini untuk dikonfirmasi admin.
+                                        </small>
                                     </div>
-                                    <div class="upload-proof mb-2">
+
+                                    <!-- QRIS Statis Box -->
+                                    <div class="mb-3 d-none text-center p-4 sm:p-5 border rounded-4 bg-light shadow-2xs" id="qrisStatisBox">
+                                        <span class="badge text-bg-secondary mb-2">QRIS Statis (Tanpa Biaya Tambahan)</span>
+                                        <p class="mb-3 fw-bold text-dark">Scan QRIS Statis Berikut &amp; Masukkan Nominal Secara Manual:</p>
+                                        <img src="{{ asset('assets/img/qris.png') }}" alt="QRIS Statis Futsal" class="img-fluid rounded-3 border bg-white p-2 shadow-xs" style="max-height: 250px;">
+                                        <small class="text-secondary d-block mt-3">
+                                            Pembayaran QRIS Statis tetap diterima. Unggah screenshot bukti bayar untuk diverifikasi admin.
+                                        </small>
+                                    </div>
+
+                                    <!-- QRIS Dinamis Box -->
+                                    <div class="mb-3 d-none text-center p-4 sm:p-5 border border-primary rounded-4 bg-white shadow-2xs" id="qrisDinamisBox">
+                                        <span class="badge text-bg-primary mb-2"><i class="bi bi-lightning-charge-fill me-1"></i>QRIS Dinamis — Verifikasi Otomatis</span>
+                                        <p class="mb-2 fw-bold text-dark">Scan QRIS Dinamis (Nominal &amp; Tax Rp1.000 Sudah Terisi Otomatis):</p>
+                                        <div class="my-2">
+                                            <span class="badge bg-primary-subtle text-primary fs-6 px-3 py-2 border border-primary-subtle" id="qrisDinamisNominal">Rp121.000</span>
+                                        </div>
+                                        <img src="{{ asset('assets/img/qris.png') }}" alt="QRIS Dinamis Futsal" class="img-fluid rounded-3 border bg-white p-2 shadow-xs mt-2" style="max-height: 230px;">
+                                        <div class="alert alert-success py-2 px-3 small mt-3 mb-0 text-start">
+                                            <i class="bi bi-check-circle-fill me-1"></i>
+                                            <strong>Tanpa Double Cek Admin:</strong> Sudah termasuk tax Rp1.000. Setelah klik tombol bayar, status reservasi langsung <strong>Disetujui</strong> dan tiket siap dicetak.
+                                        </div>
+                                    </div>
+
+                                    <div class="upload-proof mb-2" id="uploadProofContainer">
                                         <label class="form-label fw-semibold" for="buktiReservasi">
                                             Upload Bukti Pembayaran Reservasi <span class="text-danger">*</span>
                                         </label>
@@ -486,8 +599,8 @@
                                             <i class="bi bi-x-circle"></i> Batalkan Pembayaran
                                         </button>
                                         <button class="btn btn-accent px-4 py-2 d-inline-flex align-items-center gap-2 rounded-3 fw-bold shadow-sm" id="btnBayar" type="button">
-                                            <i class="bi bi-upload"></i>
-                                            <span>Upload Bukti & Bayar</span>
+                                            <i class="bi bi-check2-circle"></i>
+                                            <span id="btnBayarText">Upload Bukti &amp; Bayar</span>
                                         </button>
                                     </div>
                                 </div>
@@ -496,19 +609,28 @@
                                 <div class="order-summary mb-4">
                                     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
                                         <h3 class="h5 mb-0 fw-bold text-dark"><i class="bi bi-check-circle-fill text-success me-2"></i>Status Booking</h3>
-                                        <span class="badge text-bg-warning fs-6" id="bookingStatusBadge">Pending</span>
+                                        <span class="badge text-bg-warning fs-6" id="bookingStatusBadge">Menunggu Konfirmasi</span>
                                     </div>
-                                    <p class="mb-4 text-dark-70" id="bookingStatusText">Pembayaran diterima. Menunggu konfirmasi admin.</p>
-                                    
+                                    <p class="mb-3 text-dark-70" id="bookingStatusText">Pembayaran diterima. Menunggu konfirmasi admin.</p>
+
+                                    <div class="alert alert-info py-2 px-3 small mb-3 d-none" id="kodeBookingInfoBox">
+                                        Kode Booking Anda: <strong class="font-monospace fs-6" id="kodeBookingStep4">-</strong>
+                                        <div class="text-muted mt-1">Simpan kode booking ini untuk melacak status atau mencetak tiket Anda.</div>
+                                    </div>
+
                                     <h4 class="h6 mb-2 fw-bold text-dark border-top pt-3">Ringkasan Booking</h4>
                                     <ul class="list-unstyled mb-3 small" id="summaryListFinal"></ul>
-                                    <small class="text-secondary d-block">
+                                    <small class="text-secondary d-block" id="step4Footnote">
                                         Simpan bukti pembayaran untuk verifikasi admin.
                                     </small>
                                 </div>
 
                                 <!-- Tombol di bagian bawah -->
-                                <div class="d-flex justify-content-end pt-3 border-top">
+                                <div class="d-flex flex-wrap justify-content-end gap-2 pt-3 border-top">
+                                    <a href="#" target="_blank" class="btn btn-outline-primary px-4 py-2.5 rounded-3 fw-bold d-none align-items-center gap-2" id="btnCetakTiketStep4">
+                                        <i class="bi bi-printer"></i>
+                                        <span>Cetak Tiket</span>
+                                    </a>
                                     <button class="btn btn-accent px-4 py-2.5 rounded-3 fw-bold d-inline-flex align-items-center gap-2 shadow-sm" id="btnResetBooking" type="button">
                                         <i class="bi bi-plus-circle"></i>
                                         <span>Buat Reservasi Baru</span>
@@ -539,9 +661,8 @@
                     @endphp
 
                     @if($adaBelumBayar)
-                        <div class="alert alert-warning mb-3">
-                            <strong>Perhatian!</strong> Kamu memiliki reservasi yang belum selesai (belum upload bukti pembayaran). Silakan selesaikan pembayaran dan upload buktinya agar jadwal tidak dibatalkan otomatis.
-                            <br><small><i>(Silakan ulangi proses pilih jadwal yang sama dan lanjutkan ke langkah pembayaran)</i></small>
+                        <div class="alert alert-warning mb-3" id="adaBelumBayarAlert">
+                            <strong>Perhatian!</strong> Kamu memiliki reservasi yang belum selesai pembayarannya. Silakan selesaikan pembayaran pada formulir di atas agar jadwal tidak dibatalkan otomatis.
                         </div>
                     @endif
 
@@ -549,6 +670,7 @@
                         <table class="table align-middle">
                             <thead>
                                 <tr>
+                                    <th>Kode Booking</th>
                                     <th>Tanggal</th>
                                     <th>Lapangan</th>
                                     <th>Durasi</th>
@@ -560,6 +682,9 @@
                             <tbody>
                                 @forelse ($riwayat ?? [] as $item)
                                     <tr>
+                                        <td class="font-monospace small fw-bold text-primary">
+                                            {{ $item->kode_booking ?: '#RSV-' . str_pad($item->id, 4, '0', STR_PAD_LEFT) }}
+                                        </td>
                                         <td>{{ \Carbon\Carbon::parse($item->tanggal)->format('d M Y') }}</td>
                                         <td>{{ $item->lapangan ? $item->lapangan->nama : 'Lapangan Utama' }}</td>
                                         <td>{{ substr($item->jam_mulai, 0, 5) }} - {{ substr($item->jam_selesai, 0, 5) }}</td>
@@ -571,43 +696,67 @@
                                                 @if ($item->isSedangBerjalan())
                                                     <span class="badge text-bg-success"><i class="bi bi-play-circle-fill me-1"></i>Sedang Main</span>
                                                 @else
-                                                    <span class="badge text-bg-success">Aktif</span>
+                                                    <span class="badge text-bg-success">Disetujui</span>
                                                 @endif
                                             @elseif ($item->status === 'pending')
-                                                <span class="badge text-bg-info">Pending</span>
+                                                <span class="badge text-bg-info">Menunggu Konfirmasi</span>
                                             @elseif ($item->status === 'dibatalkan')
                                                 <span class="badge text-bg-danger">Dibatalkan</span>
                                             @else
-                                                <span class="badge text-bg-warning">Menunggu</span>
+                                                <span class="badge text-bg-warning">Menunggu Pembayaran</span>
                                             @endif
                                         </td>
                                         <td>
-                                            @if ($item->status === 'menunggu' && empty($item->bukti_pembayaran))
-                                                <button class="btn btn-sm btn-primary btn-bayar-riwayat" 
-                                                    data-id="{{ $item->id }}" 
-                                                    data-total="{{ $item->total_harga }}">
-                                                    Bayar Sekarang
-                                                </button>
-                                            @elseif (in_array($item->status, ['disetujui', 'dibayar']) && $item->isSedangBerjalan())
-                                                <form action="{{ route('reservasi.selesai', $item->id) }}" method="POST" class="d-inline">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-sm btn-teal text-white fw-bold shadow-xs px-2.5 py-1 rounded-2" style="background-color: #0d9488;" onclick="return confirm('Apakah sesi bermain Anda sudah selesai?')">
-                                                        <i class="bi bi-check2-circle me-1"></i>Selesai Main
-                                                    </button>
-                                                </form>
-                                            @else
-                                                -
-                                            @endif
+                                            <div class="d-inline-flex align-items-center gap-1 flex-wrap">
+                                                @if (in_array($item->status, ['disetujui', 'dibayar']) && $item->isSedangBerjalan())
+                                                    <form action="{{ route('reservasi.selesai', $item->id) }}" method="POST" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-sm btn-teal text-white fw-bold shadow-xs px-2.5 py-1 rounded-2" style="background-color: #0d9488;" onclick="return confirm('Apakah sesi bermain Anda sudah selesai?')">
+                                                            <i class="bi bi-check2-circle me-1"></i>Selesai Main
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                                @if (in_array($item->status, ['disetujui', 'dibayar', 'selesai']))
+                                                    <a href="{{ route('reservasi.cetak', $item->id) }}" target="_blank" class="btn btn-sm btn-outline-primary fw-semibold px-2.5 py-1 rounded-2">
+                                                        <i class="bi bi-printer me-1"></i>Cetak Tiket
+                                                    </a>
+                                                @elseif (!(in_array($item->status, ['disetujui', 'dibayar']) && $item->isSedangBerjalan()))
+                                                    -
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" class="text-center text-secondary">Belum ada data booking.</td>
+                                        <td colspan="7" class="text-center text-secondary">Belum ada data booking.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+
+                    @guest
+                        <div class="mt-4 pt-3 border-top">
+                            <h3 class="h6 fw-bold text-dark mb-2">Lacak Booking Tanpa Akun</h3>
+                            <p class="text-secondary small mb-3">
+                                Pernah memesan dari perangkat atau browser lain? Masukkan Kode Booking dan No. WhatsApp Anda untuk melihat status atau mencetak tiket.
+                            </p>
+                            <form action="{{ route('reservasi.cari') }}" method="POST" class="row g-2 align-items-end">
+                                @csrf
+                                <div class="col-sm-5">
+                                    <label class="form-label small fw-semibold mb-1" for="cariKodeBooking">Kode Booking</label>
+                                    <input type="text" class="form-control form-control-sm" id="cariKodeBooking" name="kode_booking" value="{{ old('kode_booking') }}" placeholder="Contoh: JF-261205-AB12" required>
+                                </div>
+                                <div class="col-sm-5">
+                                    <label class="form-label small fw-semibold mb-1" for="cariNoHp">No. WhatsApp / HP</label>
+                                    <input type="text" class="form-control form-control-sm" id="cariNoHp" name="no_hp_pemesan" value="{{ old('no_hp_pemesan') }}" placeholder="Contoh: 081234567890" required>
+                                </div>
+                                <div class="col-sm-2">
+                                    <button type="submit" class="btn btn-sm btn-primary w-100 fw-semibold">Cari Booking</button>
+                                </div>
+                            </form>
+                        </div>
+                    @endguest
                 </div>
             </section>
 
@@ -741,32 +890,29 @@
             let wantMembership = false;
             let tawaranModal = null;
             
-            const isUserMember = {{ (empty(Auth::user()->membership_type) || Auth::user()->membership_status === 'rejected') ? 'false' : 'true' }};
+            const isAuthenticated = {{ Auth::check() ? 'true' : 'false' }};
+            const isUserMember = {{ (Auth::check() && !(empty(Auth::user()->membership_type) || Auth::user()->membership_status === 'rejected')) ? 'true' : 'false' }};
 
             // Cek apakah ada request dari landing page untuk daftar membership
             const urlParams = new URLSearchParams(window.location.search);
             const showMembership = urlParams.get('show_membership');
 
-            if (showMembership === '1' && !isUserMember) {
+            if (showMembership === '1' && isAuthenticated && !isUserMember) {
                 // Tampilkan form membership tanpa membuat reservasi
                 const mForm = document.getElementById('membership-form');
-                mForm.classList.remove('d-none');
-                
-                // Beri sedikit jeda agar DOM siap sebelum scroll
-                setTimeout(() => {
-                    mForm.scrollIntoView({ behavior: 'smooth' });
-                }, 500);
-                
-                // Nonaktifkan tombol booking agar fokus daftar
+                if (mForm) {
+                    mForm.classList.remove('d-none');
+                    setTimeout(() => {
+                        mForm.scrollIntoView({ behavior: 'smooth' });
+                    }, 500);
+                }
                 if(btnKonfirmasi) btnKonfirmasi.disabled = true;
-                
-                // Bersihkan URL dari parameter agar tidak loop saat refresh
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
 
             // --- 1. Buat Pesanan ---
             btnKonfirmasi?.addEventListener('click', async () => {
-                if (!isUserMember) {
+                if (isAuthenticated && !isUserMember) {
                     if (!tawaranModal) {
                         tawaranModal = new bootstrap.Modal(document.getElementById('modalTawaranMember'));
                     }
@@ -820,12 +966,17 @@
                     }
 
                     reservasiIdInput.value = data.reservasi.id;
+                    window.BASE_PAYMENT_TOTAL = Number(data.reservasi.total_harga || 0);
+                    window.CURRENT_KODE_BOOKING = data.reservasi.kode_booking || '';
                     toastr.success(data.message);
                     
                     // Start countdown for newly created reservation (1 hour from now)
                     window.startPaymentCountdown(Date.now() + 3600000, data.reservasi.id);
 
-                    setSummary("Pesanan terkonfirmasi");
+                    setSummary("Menunggu Pembayaran", window.BASE_PAYMENT_TOTAL);
+                    if (typeof window.updateStep3PaymentTotals === 'function') {
+                        window.updateStep3PaymentTotals(window.BASE_PAYMENT_TOTAL);
+                    }
                     setMaxStep(3);
                     setStep(3);
 
@@ -891,16 +1042,18 @@
                 const bukti = document.getElementById('buktiReservasi').files[0];
                 const metode = document.getElementById('metodeBayar').value;
 
-                if(!bukti) {
-                     // alert sudah di handle app.js, skip req
-                     return;
+                if (metode !== 'QRIS Dinamis' && !bukti) {
+                    // alert sudah di handle app.js, skip req
+                    return;
                 }
 
                 const fd = new FormData();
                 fd.append('metode_pembayaran', metode);
-                fd.append('bukti_pembayaran', bukti);
-                
-                // Gunakan id untuk di-inject ke dalam dynamic URL
+                if (bukti) {
+                    fd.append('bukti_pembayaran', bukti);
+                }
+
+                btnBayar.disabled = true;
                 try {
                     const res = await fetch(`{{ url('/reservasi') }}/${reservasiId}/bayar`, {
                         method: 'POST',
@@ -918,13 +1071,12 @@
                             errContainer.textContent = data.errors.bukti_pembayaran[0];
                             document.getElementById('buktiReservasi').classList.add('is-invalid');
                         } else {
-                            // Tampilkan pesan error via toastr dan redirect ke halaman awal
-                            toastr.error(data.message || 'Gagal upload pembayaran.', 'Error', { timeOut: 5000 });
-                            // Redirect ke step 1 setelah jeda (kemungkinan reservasi expired/dibatalkan)
+                            toastr.error(data.message || 'Gagal memproses pembayaran.', 'Error', { timeOut: 5000 });
                             setTimeout(() => {
                                 window.location.href = '{{ route("reservasi.index") }}';
                             }, 2500);
                         }
+                        btnBayar.disabled = false;
                         return;
                     }
                     
@@ -933,16 +1085,45 @@
                     document.getElementById('buktiReservasi').classList.remove('is-invalid');
                     toastr.success(data.message);
 
-                    // Pindah ke step 4 setelah upload berhasil dikonfirmasi backend
-                    setSummary("Menunggu verifikasi admin");
-                    setStatus(
-                        "Pembayaran diterima. Menunggu konfirmasi admin.",
-                        "text-bg-warning"
-                    );
+                    const kodeBox = document.getElementById('kodeBookingInfoBox');
+                    const kodeText = document.getElementById('kodeBookingStep4');
+                    if (kodeBox && kodeText && data.reservasi?.kode_booking) {
+                        kodeText.textContent = data.reservasi.kode_booking;
+                        kodeBox.classList.remove('d-none');
+                    }
+
+                    const btnCetak = document.getElementById('btnCetakTiketStep4');
+                    const footNote = document.getElementById('step4Footnote');
+                    const badgeEl = document.getElementById('bookingStatusBadge');
+                    const finalTotal = Number(data.reservasi?.total_harga ?? window.BASE_PAYMENT_TOTAL ?? 0);
+
+                    if (data.auto_approved) {
+                        setSummary("Disetujui (Lunas Otomatis)", finalTotal);
+                        setStatus(data.message, "text-bg-success");
+                        if (badgeEl) badgeEl.textContent = "Disetujui";
+                        if (footNote) footNote.textContent = "Pembayaran QRIS Dinamis telah diverifikasi otomatis (termasuk biaya layanan Rp1.000). Anda dapat langsung mencetak tiket.";
+                        if (btnCetak && data.cetak_url) {
+                            btnCetak.href = data.cetak_url;
+                            btnCetak.classList.remove('d-none');
+                            btnCetak.classList.add('d-inline-flex');
+                        }
+                    } else {
+                        setSummary("Menunggu Konfirmasi Admin", finalTotal);
+                        setStatus("Pembayaran diterima. Menunggu konfirmasi admin.", "text-bg-warning");
+                        if (badgeEl) badgeEl.textContent = "Menunggu Konfirmasi";
+                        if (footNote) footNote.textContent = "Simpan kode booking & bukti pembayaran untuk verifikasi admin.";
+                        if (btnCetak) {
+                            btnCetak.classList.add('d-none');
+                            btnCetak.classList.remove('d-inline-flex');
+                        }
+                    }
+
+                    document.getElementById('adaBelumBayarAlert')?.classList.add('d-none');
                     setMaxStep(4);
                     setStep(4);
                 } catch (err) {
                     console.error(err);
+                    btnBayar.disabled = false;
                 }
             });
 
@@ -1035,7 +1216,7 @@
             btnBatal?.addEventListener('click', async () => {
                 const reservasiId = reservasiIdInput.value;
                 if (!reservasiId) {
-                    alert('Reservasi belum dibuat (ID kosong).');
+                    toastr.info('Draft pesanan dibatalkan.');
                     return;
                 }
 
@@ -1246,7 +1427,7 @@
 
                     handleScheduleChange();
                     if (typeof setSummary === 'function') {
-                        setSummary("Menunggu konfirmasi");
+                        setSummary("Konfirmasi Pesanan");
                     }
                 });
             });

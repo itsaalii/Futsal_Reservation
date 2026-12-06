@@ -260,7 +260,7 @@ class LaporanController extends Controller
                 fputcsv($handle, [
                     '#RSV-' . str_pad($row->id, 4, '0', STR_PAD_LEFT),
                     Carbon::parse($row->tanggal)->format('d/m/Y'),
-                    $row->user->nama ?? '-',
+                    $row->nama_pemesan_display,
                     $row->lapangan->nama ?? 'Lapangan Utama',
                     Carbon::parse($row->jam_mulai)->format('H:i'),
                     Carbon::parse($row->jam_selesai)->format('H:i'),

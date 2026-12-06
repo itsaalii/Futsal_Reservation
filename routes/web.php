@@ -56,27 +56,34 @@ Route::get('/api/jadwal-kalender', function (Request $request) {
     return response()->json($events);
 });
 
-// Guest Routes
-Route::view('/login', 'pages.user.login')->name('login');
+// Guest / User Auth Routes
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::view('/register', 'pages.user.register')->name('register');
 Route::post('/proses-register', [AuthController::class, 'prosesRegister'])->name('proses-register');
 Route::post('/proses-login', [AuthController::class, 'prosesLogin'])->name('proses-login');
 
+// Admin & Superadmin Auth Routes (Dipisahkan dari Login User)
+Route::prefix('admin')->group(function () {
+    Route::get('/login', [AuthController::class, 'showAdminLogin'])->name('admin.login');
+    Route::post('/login', [AuthController::class, 'prosesAdminLogin'])->name('admin.proses-login');
+});
+
+// --- GROUP RESERVASI PUBLIK (Dapat diakses Tamu tanpa akun & Member login) ---
+Route::prefix('reservasi')->name('reservasi.')->controller(ReservasiController::class)->group(function () {
+    Route::get('/', 'tampilRiwayatBooking')->name('index');
+    Route::get('/riwayat', 'riwayatLengkap')->name('riwayat-lengkap');
+    Route::post('/cari', 'cariBookingTamu')->name('cari');
+    Route::get('/cek-jadwal', 'cekJadwalTersedia')->name('cek-jadwal');
+    Route::post('/', 'buatPesanan')->name('buat');
+    Route::post('/{reservasi}/bayar', 'prosesPembayaran')->name('bayar');
+    Route::post('/{reservasi}/batal', 'batalkanPesanan')->name('batal');
+    Route::post('/{reservasi}/selesai', 'selesaikanPesanan')->name('selesai');
+    Route::get('/{reservasi}/cetak', 'cetakTiket')->name('cetak');
+});
+
 // Auth Routes (Pengguna yang login)
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-
-    // --- GROUP RESERVASI USER ---
-    Route::prefix('reservasi')->name('reservasi.')->controller(ReservasiController::class)->group(function () {
-        Route::get('/', 'tampilRiwayatBooking')->name('index');
-        Route::get('/riwayat', 'riwayatLengkap')->name('riwayat-lengkap');
-        Route::get('/cek-jadwal', 'cekJadwalTersedia')->name('cek-jadwal');
-        Route::post('/', 'buatPesanan')->name('buat');
-        Route::post('/{reservasi}/bayar', 'prosesPembayaran')->name('bayar');
-        Route::post('/{reservasi}/batal', 'batalkanPesanan')->name('batal');
-        Route::post('/{reservasi}/selesai', 'selesaikanPesanan')->name('selesai');
-        Route::get('/{reservasi}/cetak', 'cetakTiket')->name('cetak');
-    });
 
     // --- GROUP MEMBERSHIP & PROFILE ---
     Route::post('/membership/register', [MembershipController::class, 'register'])->name('membership.register');

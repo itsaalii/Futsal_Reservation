@@ -91,7 +91,7 @@
                     <div class="w-5 h-5 rounded-full bg-emerald-500/15 text-[#22B14C] flex items-center justify-center shrink-0 mt-0.5">
                       <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                     </div>
-                    <span>Pembayaran fleksibel & praktis via QRIS otomatis</span>
+                    <span>Booking langsung tanpa wajib buat akun, mendukung Transfer Bank, QRIS Statis &amp; QRIS Dinamis</span>
                   </li>
                   <li class="flex items-start gap-2.5">
                     <div class="w-5 h-5 rounded-full bg-emerald-500/15 text-[#22B14C] flex items-center justify-center shrink-0 mt-0.5">
@@ -174,7 +174,7 @@
             </div>
             <h3 class="text-lg font-bold text-[#12162B] mb-2">Pembayaran Fleksibel</h3>
             <p class="text-sm text-[#5B6478] leading-relaxed">
-              Mendukung pembayaran instan dengan QRIS, verifikasi otomatis, serta bukti pembayaran digital langsung tersimpan di akun Anda.
+              Mendukung Transfer Bank, QRIS Statis, hingga QRIS Dinamis dengan verifikasi otomatis tanpa menunggu konfirmasi admin.
             </p>
           </article>
 

@@ -9,22 +9,22 @@
   ])
 
   <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
-    <!-- Stat Counters -->
+    <!-- Stat Counters (Urutan Alur: Menunggu Pembayaran -> Menunggu Konfirmasi -> Disetujui -> Selesai) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
       <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Menunggu Konfirmasi</span>
-        <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-sky-600" id="rvMenungguBayar">
-          {{ $countMenungguBayar ?? 0 }}
-        </div>
-        <p class="text-[11px] text-slate-400 mt-1">Bukti transfer sudah diunggah</p>
-      </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Menunggu Bayar</span>
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Menunggu Pembayaran</span>
         <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-600" id="rvMenungguPembayaran">
           {{ $countMenungguPembayaran ?? 0 }}
         </div>
         <p class="text-[11px] text-slate-400 mt-1">Menunggu user melunasi tagihan</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Menunggu Konfirmasi</span>
+        <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-sky-600" id="rvMenungguKonfirmasi">
+          {{ $countMenungguKonfirmasi ?? 0 }}
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1">Bukti transfer / QRIS statis sudah diunggah</p>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
@@ -129,10 +129,16 @@
             @forelse($validasi as $r)
               <tr class="hover:bg-slate-50/60 transition-colors">
                 <td class="py-3.5 px-5 sm:px-6 font-mono text-xs font-bold text-teal-700">
-                  #RSV-{{ str_pad($r->id, 4, '0', STR_PAD_LEFT) }}
+                  {{ $r->kode_booking ?: '#RSV-' . str_pad($r->id, 4, '0', STR_PAD_LEFT) }}
                 </td>
                 <td class="py-3.5 px-4">
-                  <div class="font-semibold text-ink">{{ $r->user->nama ?? 'Unknown' }}</div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-semibold text-ink">{{ $r->nama_pemesan_display }}</span>
+                    @if($r->isGuestBooking())
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Tamu</span>
+                    @endif
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">{{ $r->no_hp_display }}</div>
                   @if($r->catatan)
                     <div class="text-xs text-slate-400 mt-0.5 truncate max-w-[160px]">{{ $r->catatan }}</div>
                   @endif
@@ -148,10 +154,18 @@
                 </td>
                 <td class="py-3.5 px-4">
                   <div class="font-bold text-ink">Rp{{ number_format($r->total_harga, 0, ',', '.') }}</div>
+                  @if($r->metode_pembayaran)
+                    <div class="text-[10px] font-semibold text-slate-500 mt-0.5">
+                      {{ $r->metode_pembayaran }}
+                      @if($r->biaya_admin > 0)
+                        <span class="text-sky-600">(+Tax Rp{{ number_format($r->biaya_admin, 0, ',', '.') }})</span>
+                      @endif
+                    </div>
+                  @endif
                   <div class="mt-1">
                     @if($r->bukti_pembayaran)
                       <button type="button" 
-                              onclick="viewProof('{{ asset('storage/' . $r->bukti_pembayaran) }}', '#RSV-{{ str_pad($r->id, 4, '0', STR_PAD_LEFT) }} ({{ $r->user->nama ?? 'Pelanggan' }})', 'Total Bayar: Rp{{ number_format($r->total_harga, 0, ',', '.') }} | Tanggal: {{ \Carbon\Carbon::parse($r->tanggal)->translatedFormat('d M Y') }} ({{ \Carbon\Carbon::parse($r->jam_mulai)->format('H:i') }} - {{ \Carbon\Carbon::parse($r->jam_selesai)->format('H:i') }})')" 
+                              onclick="viewProof('{{ asset('storage/' . $r->bukti_pembayaran) }}', '{{ $r->kode_booking ?: '#RSV-' . str_pad($r->id, 4, '0', STR_PAD_LEFT) }} ({{ $r->nama_pemesan_display }})', 'Total Bayar: Rp{{ number_format($r->total_harga, 0, ',', '.') }} | Metode: {{ $r->metode_pembayaran ?? '-' }} | Tanggal: {{ \Carbon\Carbon::parse($r->tanggal)->translatedFormat('d M Y') }} ({{ \Carbon\Carbon::parse($r->jam_mulai)->format('H:i') }} - {{ \Carbon\Carbon::parse($r->jam_selesai)->format('H:i') }})')" 
                               class="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 px-2 py-0.5 rounded-lg transition shadow-2xs">
                         <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -159,6 +173,10 @@
                         </svg>
                         <span>Cek Bukti</span>
                       </button>
+                    @elseif($r->metode_pembayaran === 'QRIS Dinamis')
+                      <span class="inline-block text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200">
+                        Otomatis (Lunas)
+                      </span>
                     @elseif($r->metode_pembayaran === 'Cash')
                       <span class="inline-block text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
                         Cash Kasir
@@ -289,13 +307,16 @@
             @forelse($riwayat as $rev)
               <tr class="hover:bg-slate-50/60 transition-colors">
                 <td class="py-3.5 px-5 sm:px-6 font-mono text-xs text-slate-500 font-medium">
-                  #RSV-{{ str_pad($rev->id, 4, '0', STR_PAD_LEFT) }}
+                  {{ $rev->kode_booking ?: '#RSV-' . str_pad($rev->id, 4, '0', STR_PAD_LEFT) }}
                 </td>
                 <td class="py-3.5 px-4 text-slate-600">
                   {{ \Carbon\Carbon::parse($rev->tanggal)->translatedFormat('d M Y') }}
                 </td>
                 <td class="py-3.5 px-4 font-semibold text-ink">
-                  {{ $rev->user->nama ?? '-' }}
+                  {{ $rev->nama_pemesan_display }}
+                  @if($rev->isGuestBooking())
+                    <span class="ml-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Tamu</span>
+                  @endif
                 </td>
                 <td class="py-3.5 px-4">
                   <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">
@@ -307,7 +328,7 @@
                   @if($rev->bukti_pembayaran)
                     <div class="mt-1">
                       <button type="button" 
-                              onclick="viewProof('{{ asset('storage/' . $rev->bukti_pembayaran) }}', '#RSV-{{ str_pad($rev->id, 4, '0', STR_PAD_LEFT) }} ({{ $rev->user->nama ?? 'Pelanggan' }})', 'Total Bayar: Rp{{ number_format($rev->total_harga, 0, ',', '.') }} | Tanggal: {{ \Carbon\Carbon::parse($rev->tanggal)->translatedFormat('d M Y') }}')" 
+                              onclick="viewProof('{{ asset('storage/' . $rev->bukti_pembayaran) }}', '{{ $rev->kode_booking ?: '#RSV-' . str_pad($rev->id, 4, '0', STR_PAD_LEFT) }} ({{ $rev->nama_pemesan_display }})', 'Total Bayar: Rp{{ number_format($rev->total_harga, 0, ',', '.') }} | Tanggal: {{ \Carbon\Carbon::parse($rev->tanggal)->translatedFormat('d M Y') }}')" 
                               class="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200/80 px-2 py-0.5 rounded-lg transition shadow-2xs">
                         <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />

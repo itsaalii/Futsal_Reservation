@@ -11,6 +11,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo(function (\Illuminate\Http\Request $request) {
+            if ($request->is('admin') || $request->is('admin/*')) {
+                return route('admin.login');
+            }
+            return route('login');
+        });
+
         $middleware->alias([
             'is_admin' => \App\Http\Middleware\IsAdmin::class,
             'is_superadmin' => \App\Http\Middleware\IsSuperAdmin::class,

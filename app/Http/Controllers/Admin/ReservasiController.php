@@ -75,16 +75,16 @@ class ReservasiController extends Controller
             $countQuery->where('id_lapangan', $lapanganFilter);
         }
 
-        $countMenungguBayar = (clone $countQuery)->where('status', 'pending')->count();
         $countMenungguPembayaran = (clone $countQuery)->where('status', 'menunggu')->count();
+        $countMenungguKonfirmasi = (clone $countQuery)->where('status', 'pending')->count();
         $countDisetujui = (clone $countQuery)->whereIn('status', ['disetujui', 'dibayar'])->count();
         $countSelesai = (clone $countQuery)->where('status', 'selesai')->count();
 
         return view('pages.admin.reservasi', compact(
             'validasi',
             'riwayat',
-            'countMenungguBayar',
             'countMenungguPembayaran',
+            'countMenungguKonfirmasi',
             'countDisetujui',
             'countSelesai',
             'lapangans',
@@ -182,7 +182,10 @@ class ReservasiController extends Controller
         }
 
         $rules = [
-            'id_user' => 'required|exists:users,id',
+            'tipe_pelanggan' => 'nullable|in:member,tamu',
+            'id_user' => 'required_without:nama_pemesan|nullable|exists:users,id',
+            'nama_pemesan' => 'required_if:tipe_pelanggan,tamu|nullable|string|max:255',
+            'no_hp_pemesan' => 'nullable|string|max:20',
             'id_lapangan' => 'required|exists:lapangans,id',
             'tanggal' => 'required|date',
             'jam_mulai' => ['required', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$|^24:00(:00)?$/'],
@@ -237,7 +240,8 @@ class ReservasiController extends Controller
         }
 
         // Cek diskon membership
-        $userCustomer = User::find($validatedData['id_user']);
+        $isGuestWalkIn = ($validatedData['tipe_pelanggan'] ?? '') === 'tamu' || empty($validatedData['id_user']);
+        $userCustomer = !$isGuestWalkIn && !empty($validatedData['id_user']) ? User::find($validatedData['id_user']) : null;
         $freeHourApplied = false;
         $discountAmount = 0;
 
@@ -264,14 +268,20 @@ class ReservasiController extends Controller
             }
         }
 
+        $kodeBooking = 'JF-' . now()->format('ymd') . '-' . strtoupper(\Illuminate\Support\Str::random(4));
+
         $reservasi = Reservasi::create([
-            'id_user' => $validatedData['id_user'],
+            'kode_booking' => $kodeBooking,
+            'id_user' => $userCustomer?->id,
+            'nama_pemesan' => $userCustomer ? $userCustomer->nama : trim($validatedData['nama_pemesan'] ?? 'Tamu Walk-in'),
+            'no_hp_pemesan' => $userCustomer ? $userCustomer->no_hp : trim($validatedData['no_hp_pemesan'] ?? '-'),
             'id_lapangan' => $validatedData['id_lapangan'],
             'tanggal' => $validatedData['tanggal'],
             'jam_mulai' => $validatedData['jam_mulai'],
             'jam_selesai' => $validatedData['jam_selesai'],
             'total_harga' => $totalHarga,
             'discount_amount' => $discountAmount,
+            'biaya_admin' => 0,
             'status' => 'disetujui',
             'metode_pembayaran' => 'Cash',
             'catatan' => $validatedData['catatan'] ? $validatedData['catatan'] . ' (Manual via Kasir)' : 'Manual via Kasir',

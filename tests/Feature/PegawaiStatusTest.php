@@ -106,7 +106,7 @@ class PegawaiStatusTest extends TestCase
     {
         $pegawai = $this->createPegawai(['is_active' => false]);
 
-        $response = $this->post('/proses-login', [
+        $response = $this->post('/admin/login', [
             'email' => $pegawai->email,
             'password' => 'password123',
         ]);
@@ -125,7 +125,7 @@ class PegawaiStatusTest extends TestCase
         $pegawai->update(['is_active' => false]);
 
         $response = $this->get('/admin/dashboard');
-        $response->assertRedirect('/login');
+        $response->assertRedirect('/admin/login');
         $response->assertSessionHasErrors('email');
         $this->assertGuest();
     }

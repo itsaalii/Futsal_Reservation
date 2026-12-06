@@ -25,6 +25,6 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user);
 
         $response = $this->get('/admin/dashboard');
-        $response->assertStatus(403); // Assuming middleware handles it
+        $response->assertRedirect('/');
     }
 }

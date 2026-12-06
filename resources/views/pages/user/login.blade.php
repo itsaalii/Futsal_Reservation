@@ -25,11 +25,20 @@
       <!-- Auth Glass Card -->
       <div class="bg-white/65 backdrop-blur-2xl rounded-3xl border border-white/80 p-8 sm:p-10 shadow-[0_20px_50px_rgba(30,42,120,0.08)]">
         <div class="mb-6">
-          <h2 class="text-2xl font-black text-[#12162B] tracking-tight">Selamat Datang Kembali</h2>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#2F6BFF]/10 text-[#2F6BFF] uppercase tracking-wider mb-3">
+            Pelanggan &amp; Member
+          </span>
+          <h2 class="text-2xl font-black text-[#12162B] tracking-tight">Login Akun Pelanggan</h2>
           <p class="text-xs sm:text-sm text-[#5B6478] mt-1">
-            Masuk ke akun Anda untuk memesan lapangan atau mengelola jadwal.
+            Masuk untuk menggunakan benefit Member atau melihat seluruh riwayat booking Anda.
           </p>
         </div>
+
+        @if (session('success'))
+          <div class="mb-5 bg-emerald-500/10 border border-emerald-300/40 text-emerald-700 rounded-2xl p-4 text-xs font-semibold">
+            {{ session('success') }}
+          </div>
+        @endif
 
         @if ($errors->any())
           <div class="mb-5 bg-rose-500/10 border border-rose-300/40 text-[#EF4F5F] rounded-2xl p-4 text-xs">
@@ -77,11 +86,25 @@
           </div>
         </form>
 
-        <div class="mt-6 pt-5 border-t border-white/60 text-center text-xs text-[#5B6478]">
-          Belum memiliki akun?
-          <a href="{{ url('/register') }}" class="font-bold text-[#2F6BFF] hover:underline ml-1">
-            Daftar Akun Baru
-          </a>
+        <div class="mt-6 pt-5 border-t border-white/60 text-center text-xs text-[#5B6478] space-y-2">
+          <div>
+            Belum memiliki akun?
+            <a href="{{ url('/register') }}" class="font-bold text-[#2F6BFF] hover:underline ml-1">
+              Daftar Akun Member
+            </a>
+          </div>
+          <div>
+            Hanya ingin pesan sekali?
+            <a href="{{ route('reservasi.index') }}" class="font-bold text-[#1E2A78] hover:underline ml-1">
+              Booking Langsung Tanpa Akun
+            </a>
+          </div>
+          <div class="pt-1 text-[11px] text-[#8A93A6]">
+            Petugas / Owner?
+            <a href="{{ route('admin.login') }}" class="font-semibold text-[#5B6478] hover:text-[#12162B] underline ml-1">
+              Login Portal Admin
+            </a>
+          </div>
         </div>
       </div>
 

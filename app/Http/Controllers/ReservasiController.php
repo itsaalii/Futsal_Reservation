@@ -8,13 +8,64 @@ use App\Services\ShiftService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ReservasiController extends Controller
 {
+    /**
+     * Terapkan filter kepemilikan reservasi (User login atau Tamu via session).
+     */
+    private function scopeOwnedReservasis($query)
+    {
+        $guestIds = session('guest_reservasi_ids', []);
+
+        if (Auth::check()) {
+            $userId = Auth::id();
+            return $query->where(function ($q) use ($userId, $guestIds) {
+                $q->where('id_user', $userId);
+                if (!empty($guestIds)) {
+                    $q->orWhere(function ($gq) use ($guestIds) {
+                        $gq->whereNull('id_user')->whereIn('id', $guestIds);
+                    });
+                }
+            });
+        }
+
+        if (empty($guestIds)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereNull('id_user')->whereIn('id', $guestIds);
+    }
+
+    /**
+     * Pastikan pemanggil berhak mengakses reservasi ini (pemilik akun atau tamu dalam session).
+     */
+    private function canAccessReservasi(Reservasi $reservasi): bool
+    {
+        if (Auth::check() && $reservasi->id_user === Auth::id()) {
+            return true;
+        }
+
+        $guestIds = session('guest_reservasi_ids', []);
+        return is_null($reservasi->id_user) && in_array($reservasi->id, $guestIds);
+    }
+
+    /**
+     * Generate kode booking unik untuk setiap reservasi.
+     */
+    private function generateKodeBooking(): string
+    {
+        do {
+            $kode = 'JF-' . now()->format('ymd') . '-' . strtoupper(Str::random(4));
+        } while (Reservasi::where('kode_booking', $kode)->exists());
+
+        return $kode;
+    }
+
     public function tampilRiwayatBooking()
     {
-        $unpaidReservasi = Reservasi::with('lapangan')
-            ->where('id_user', Auth::id())
+        $unpaidReservasi = $this->scopeOwnedReservasis(Reservasi::with('lapangan'))
             ->where('status', 'menunggu')
             ->whereNull('bukti_pembayaran')
             ->first();
@@ -32,19 +83,18 @@ class ReservasiController extends Controller
 
         // Auto-selesaikan reservasi yang waktu mainnya sudah lewat
         $now = now();
-        Reservasi::where('id_user', Auth::id())
+        $this->scopeOwnedReservasis(Reservasi::query())
             ->whereIn('status', ['disetujui', 'dibayar'])
             ->where(function ($query) use ($now) {
                 $query->where('tanggal', '<', $now->toDateString())
                     ->orWhere(function ($q) use ($now) {
                         $q->where('tanggal', '=', $now->toDateString())
-                          ->where('jam_selesai', '<=', $now->format('H:i:s'));
+                            ->where('jam_selesai', '<=', $now->format('H:i:s'));
                     });
             })
             ->update(['status' => 'selesai']);
 
-        $riwayat = Reservasi::with('lapangan')
-            ->where('id_user', Auth::id())
+        $riwayat = $this->scopeOwnedReservasis(Reservasi::with('lapangan'))
             ->latest()
             ->take(3)
             ->get();
@@ -59,37 +109,63 @@ class ReservasiController extends Controller
     {
         // Auto-selesaikan reservasi yang waktu mainnya sudah lewat
         $now = now();
-        Reservasi::where('id_user', Auth::id())
+        $this->scopeOwnedReservasis(Reservasi::query())
             ->whereIn('status', ['disetujui', 'dibayar'])
             ->where(function ($query) use ($now) {
                 $query->where('tanggal', '<', $now->toDateString())
                     ->orWhere(function ($q) use ($now) {
                         $q->where('tanggal', '=', $now->toDateString())
-                          ->where('jam_selesai', '<=', $now->format('H:i:s'));
+                            ->where('jam_selesai', '<=', $now->format('H:i:s'));
                     });
             })
             ->update(['status' => 'selesai']);
 
-        $semuaRiwayat = Reservasi::with('lapangan')
-            ->where('id_user', Auth::id())
+        $semuaRiwayat = $this->scopeOwnedReservasis(Reservasi::with('lapangan'))
             ->latest()
             ->get();
 
         return view('pages.user.riwayat-lengkap', compact('semuaRiwayat'));
     }
 
-    public function buatPesanan(Request $request)
+    /**
+     * Lacak reservasi tamu berdasarkan Kode Booking dan No. HP tanpa perlu login/akun.
+     */
+    public function cariBookingTamu(Request $request)
     {
-        if (!Auth::check()) {
-            if ($request->wantsJson()) {
-                return response()->json(['message' => 'Anda harus login terlebih dahulu untuk membuat pesanan.'], 401);
-            }
-            return redirect('/login')->with('error', 'Anda harus login terlebih dahulu untuk membuat pesanan.');
+        $validated = $request->validate([
+            'kode_booking' => 'required|string|max:32',
+            'no_hp_pemesan' => 'required|string|max:20',
+        ]);
+
+        $kode = strtoupper(trim($validated['kode_booking']));
+        $noHp = trim($validated['no_hp_pemesan']);
+
+        $reservasi = Reservasi::whereNull('id_user')
+            ->where('kode_booking', $kode)
+            ->where('no_hp_pemesan', $noHp)
+            ->first();
+
+        if (!$reservasi) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Booking tidak ditemukan. Periksa kembali Kode Booking dan No. WhatsApp Anda.');
         }
 
-        // Auto-cancel expired reservations sebelum cek tanggungan
+        $guestIds = session('guest_reservasi_ids', []);
+        if (!in_array($reservasi->id, $guestIds)) {
+            $guestIds[] = $reservasi->id;
+            session(['guest_reservasi_ids' => $guestIds]);
+        }
+
+        return redirect()->route('reservasi.index')
+            ->with('success', "Booking {$reservasi->kode_booking} ditemukan dan dimuat ke riwayat sesi Anda.");
+    }
+
+    public function buatPesanan(Request $request)
+    {
+        // Auto-cancel expired reservations milik user/tamu sebelum cek tanggungan
         $limitTime = Carbon::now()->subHour();
-        Reservasi::where('id_user', Auth::id())
+        $this->scopeOwnedReservasis(Reservasi::query())
             ->where('status', 'menunggu')
             ->whereNull('bukti_pembayaran')
             ->where('created_at', '<', $limitTime)
@@ -98,8 +174,8 @@ class ReservasiController extends Controller
                 'catatan' => 'Dibatalkan otomatis: batas waktu upload bukti pembayaran (1 jam) telah habis.',
             ]);
 
-        // Cek apakah user memiliki tanggungan pembayaran
-        $unpaidCount = Reservasi::where('id_user', Auth::id())
+        // Cek apakah pemesan memiliki tanggungan pembayaran yang masih aktif
+        $unpaidCount = $this->scopeOwnedReservasis(Reservasi::query())
             ->where('status', 'menunggu')
             ->whereNull('bukti_pembayaran')
             ->count();
@@ -111,12 +187,23 @@ class ReservasiController extends Controller
             return redirect()->back()->with('error', 'Selesaikan pembayaran di jadwal sebelumnya terlebih dahulu.');
         }
 
-        $validatedData = $request->validate([
+        $rules = [
             'id_lapangan' => 'required|exists:lapangans,id',
             'tanggal' => 'required|date',
             'jam_mulai' => ['required', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$|^24:00(:00)?$/'],
             'jam_selesai' => ['required', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$|^24:00(:00)?$/', 'after:jam_mulai'],
             'catatan' => 'nullable|string|max:500',
+        ];
+
+        // Jika tamu (tidak login), wajib isi nama & nomor HP tanpa membuat akun
+        if (!Auth::check()) {
+            $rules['nama_pemesan'] = 'required|string|max:255';
+            $rules['no_hp_pemesan'] = 'required|string|max:20';
+        }
+
+        $validatedData = $request->validate($rules, [
+            'nama_pemesan.required' => 'Nama pemesan wajib diisi untuk booking tanpa akun.',
+            'no_hp_pemesan.required' => 'Nomor WhatsApp / HP wajib diisi untuk konfirmasi jadwal.',
         ]);
 
         $lapangan = Lapangan::findOrFail($validatedData['id_lapangan']);
@@ -139,11 +226,11 @@ class ReservasiController extends Controller
             ->where('tanggal', $validatedData['tanggal'])
             ->whereNotIn('status', ['dibatalkan'])
             ->where(function ($query) use ($jamMulai, $jamSelesai) {
-                $query->where(function ($q) use ($jamMulai, $jamSelesai) {
+                $query->where(function ($q) use ($jamMulai) {
                     $q->whereTime('jam_mulai', '<=', $jamMulai->format('H:i:s'))
                         ->whereTime('jam_selesai', '>', $jamMulai->format('H:i:s'));
                 })
-                    ->orWhere(function ($q) use ($jamMulai, $jamSelesai) {
+                    ->orWhere(function ($q) use ($jamSelesai) {
                         $q->whereTime('jam_mulai', '<', $jamSelesai->format('H:i:s'))
                             ->whereTime('jam_selesai', '>=', $jamSelesai->format('H:i:s'));
                     })
@@ -172,7 +259,7 @@ class ReservasiController extends Controller
             $totalHarga += ($jam < 17) ? $tarifSiang : $tarifMalam;
         }
 
-        // === CEK MEMBERSHIP: FREE 1 JAM + DISKON 15% ===
+        // === CEK MEMBERSHIP: FREE 1 JAM + DISKON 15% (Hanya untuk akun login) ===
         $user = Auth::user();
         $freeHourApplied = false;
         $discountAmount = 0;
@@ -183,10 +270,14 @@ class ReservasiController extends Controller
                     $jamTerMahal = 0;
                     for ($jam = $jamMulaiInt; $jam < $jamSelesaiInt; $jam++) {
                         $hargaJam = ($jam < 17) ? $tarifSiang : $tarifMalam;
-                        if ($hargaJam > $jamTerMahal) $jamTerMahal = $hargaJam;
+                        if ($hargaJam > $jamTerMahal) {
+                            $jamTerMahal = $hargaJam;
+                        }
                     }
                     $totalHarga -= $jamTerMahal;
-                    if ($totalHarga < 0) $totalHarga = 0;
+                    if ($totalHarga < 0) {
+                        $totalHarga = 0;
+                    }
                     $freeHourApplied = true;
                 }
 
@@ -202,16 +293,26 @@ class ReservasiController extends Controller
         }
 
         $reservasi = Reservasi::create([
-            'id_user' => Auth::id(),
+            'kode_booking' => $this->generateKodeBooking(),
+            'id_user' => Auth::id(), // null jika tamu tanpa akun
+            'nama_pemesan' => Auth::check() ? $user->nama : trim($validatedData['nama_pemesan']),
+            'no_hp_pemesan' => Auth::check() ? $user->no_hp : trim($validatedData['no_hp_pemesan']),
             'id_lapangan' => $lapangan->id,
             'tanggal' => $validatedData['tanggal'],
             'jam_mulai' => $validatedData['jam_mulai'],
             'jam_selesai' => $validatedData['jam_selesai'],
             'total_harga' => $totalHarga,
             'discount_amount' => $discountAmount,
+            'biaya_admin' => 0,
             'status' => 'menunggu',
-            'catatan' => $validatedData['catatan'],
+            'catatan' => $validatedData['catatan'] ?? null,
         ]);
+
+        if (!Auth::check()) {
+            $guestIds = session('guest_reservasi_ids', []);
+            $guestIds[] = $reservasi->id;
+            session(['guest_reservasi_ids' => array_values(array_unique($guestIds))]);
+        }
 
         if ($user && $user->membership_status === 'active' && $user->status_member == '1') {
             $user->membership_last_booking_at = now();
@@ -238,7 +339,7 @@ class ReservasiController extends Controller
     {
         $reservasi = Reservasi::findOrFail($id);
 
-        if ($reservasi->id_user !== Auth::id()) {
+        if (!$this->canAccessReservasi($reservasi)) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -255,17 +356,47 @@ class ReservasiController extends Controller
         }
 
         $validatedData = $request->validate([
-            'metode_pembayaran' => 'required|string',
-            'bukti_pembayaran' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'metode_pembayaran' => 'required|string|in:Transfer Bank,QRIS Statis,QRIS Dinamis,QRIS',
         ]);
 
-        $reservasi->metode_pembayaran = $validatedData['metode_pembayaran'];
+        $metode = $validatedData['metode_pembayaran'];
+        if ($metode === 'QRIS') {
+            $metode = 'QRIS Statis';
+        }
+
+        // QRIS Dinamis: tidak perlu upload bukti / tidak butuh double cek admin, namun ada tax Rp1.000
+        if ($metode === 'QRIS Dinamis') {
+            $tax = 1000;
+            $reservasi->metode_pembayaran = 'QRIS Dinamis';
+            $reservasi->biaya_admin = $tax;
+            $reservasi->total_harga = $reservasi->total_harga + $tax;
+            $reservasi->status = 'disetujui';
+            $reservasi->save();
+
+            return response()->json([
+                'message' => 'Pembayaran QRIS Dinamis berhasil diverifikasi otomatis! Reservasi Anda langsung disetujui.',
+                'auto_approved' => true,
+                'cetak_url' => route('reservasi.cetak', $reservasi->id),
+                'reservasi' => $reservasi
+            ], 200);
+        }
+
+        // Transfer Bank & QRIS Statis: wajib upload bukti dan menunggu konfirmasi admin
+        $request->validate([
+            'bukti_pembayaran' => 'required|file|mimes:jpeg,png,jpg,gif,pdf|max:2048',
+        ], [
+            'bukti_pembayaran.required' => 'Harap unggah bukti pembayaran terlebih dahulu.',
+        ]);
+
+        $reservasi->metode_pembayaran = $metode;
+        $reservasi->biaya_admin = 0;
         $reservasi->bukti_pembayaran = $request->file('bukti_pembayaran')->store('bukti_pembayaran', 'public');
         $reservasi->status = 'pending';
         $reservasi->save();
 
         return response()->json([
-            'message' => 'Pembayaran berhasil, Silahkan tunggu konfirmasi dari admin',
+            'message' => 'Pembayaran berhasil dikirim. Silakan tunggu konfirmasi dari admin.',
+            'auto_approved' => false,
             'reservasi' => $reservasi
         ], 200);
     }
@@ -274,7 +405,7 @@ class ReservasiController extends Controller
     {
         $reservasi = Reservasi::findOrFail($id);
 
-        if ($reservasi->id_user !== Auth::id()) {
+        if (!$this->canAccessReservasi($reservasi)) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -293,9 +424,11 @@ class ReservasiController extends Controller
 
     public function selesaikanPesanan(Request $request, $id)
     {
-        $reservasi = Reservasi::where('id', $id)
-            ->where('id_user', Auth::id())
-            ->firstOrFail();
+        $reservasi = Reservasi::findOrFail($id);
+
+        if (!$this->canAccessReservasi($reservasi)) {
+            abort(403, 'Unauthorized');
+        }
 
         if (!in_array($reservasi->status, ['disetujui', 'dibayar'])) {
             return redirect()->back()->with('error', 'Hanya sesi yang sudah disetujui yang dapat diselesaikan.');
@@ -313,10 +446,14 @@ class ReservasiController extends Controller
 
     public function cetakTiket($id)
     {
-        $reservasi = Reservasi::with(['user', 'lapangan'])->where('id', $id)
-            ->where('id_user', Auth::id())
+        $reservasi = Reservasi::with(['user', 'lapangan'])
+            ->where('id', $id)
             ->whereIn('status', ['disetujui', 'dibayar', 'selesai'])
             ->firstOrFail();
+
+        if (!$this->canAccessReservasi($reservasi)) {
+            abort(403, 'Anda tidak memiliki akses ke tiket reservasi ini.');
+        }
 
         return view('pages.user.cetak-tiket', compact('reservasi'));
     }

@@ -20,7 +20,7 @@ class AdminMembershipTest extends TestCase
         ]);
 
         $response = $this->post("/admin/membership/{$user->id}/terima");
-        
+
         $response->assertRedirect();
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
@@ -39,11 +39,11 @@ class AdminMembershipTest extends TestCase
         ]);
 
         $response = $this->post("/admin/membership/{$user->id}/tolak");
-        
+
         $response->assertRedirect();
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
-            'membership_status' => 'inactive',
+            'membership_status' => 'rejected',
         ]);
     }
 }

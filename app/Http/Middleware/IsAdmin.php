@@ -16,22 +16,24 @@ class IsAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check()) {
-            $user = Auth::user();
+        if (!Auth::check()) {
+            return redirect()->route('admin.login');
+        }
 
-            if (!$user->isActive()) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+        $user = Auth::user();
 
-                return redirect('/login')->withErrors([
-                    'email' => 'Akun Anda telah dinonaktifkan. Silakan hubungi Superadmin.',
-                ]);
-            }
+        if (!$user->isActive()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-            if (in_array($user->role, ['admin', 'superadmin'])) {
-                return $next($request);
-            }
+            return redirect()->route('admin.login')->withErrors([
+                'email' => 'Akun Anda telah dinonaktifkan. Silakan hubungi Superadmin.',
+            ]);
+        }
+
+        if ($user->isStaff()) {
+            return $next($request);
         }
 
         return redirect('/')->with('error', 'Anda tidak memiliki akses ke halaman ini.');

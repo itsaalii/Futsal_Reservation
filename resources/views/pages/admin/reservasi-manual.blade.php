@@ -39,17 +39,56 @@
         <form action="{{ route('admin.reservasi.store') }}" method="POST" id="formReservasiManual" class="space-y-5">
           @csrf
 
-          <!-- Pelanggan -->
-          <div>
-            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2" for="id_user">
-              Pilih Pelanggan / Pemesan <span class="text-rose-500">*</span>
-            </label>
-            <select class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 bg-white" id="id_user" name="id_user" required>
-              <option value="">-- Pilih Pelanggan --</option>
-              @foreach($pelanggan as $p)
-                <option value="{{ $p->id }}">{{ $p->nama }} ({{ $p->no_hp ?? '-' }})</option>
-              @endforeach
-            </select>
+          <!-- Tipe Pelanggan & Pemesan -->
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
+                Tipe Pemesan <span class="text-rose-500">*</span>
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-300 cursor-pointer bg-slate-50/70">
+                  <input type="radio" name="tipe_pelanggan" value="tamu" checked class="text-teal-600 focus:ring-teal-500">
+                  <div>
+                    <div class="text-sm font-bold text-ink">Tamu Walk-in</div>
+                    <div class="text-[11px] text-slate-500">Tanpa perlu buat akun</div>
+                  </div>
+                </label>
+                <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-300 cursor-pointer bg-white">
+                  <input type="radio" name="tipe_pelanggan" value="member" class="text-teal-600 focus:ring-teal-500">
+                  <div>
+                    <div class="text-sm font-bold text-ink">Akun / Member</div>
+                    <div class="text-[11px] text-slate-500">Terdaftar (diskon otomatis)</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div id="walkinGuestFields" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2" for="nama_pemesan">
+                  Nama Pemesan / Tim <span class="text-rose-500">*</span>
+                </label>
+                <input type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 bg-white" id="nama_pemesan" name="nama_pemesan" placeholder="Contoh: Tim Garuda / Budi" required>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2" for="no_hp_pemesan">
+                  Nomor HP / WhatsApp
+                </label>
+                <input type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 bg-white" id="no_hp_pemesan" name="no_hp_pemesan" placeholder="081234567890">
+              </div>
+            </div>
+
+            <div id="registeredUserField" class="hidden">
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2" for="id_user">
+                Pilih Pelanggan Terdaftar <span class="text-rose-500">*</span>
+              </label>
+              <select class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 bg-white" id="id_user" name="id_user">
+                <option value="">-- Pilih Pelanggan --</option>
+                @foreach($pelanggan as $p)
+                  <option value="{{ $p->id }}">{{ $p->nama }} ({{ $p->no_hp ?? '-' }})</option>
+                @endforeach
+              </select>
+            </div>
           </div>
 
           <!-- Lapangan -->
@@ -156,6 +195,21 @@
         $('#id_user').select2({
           placeholder: "-- Cari Pelanggan --",
           width: '100%'
+        });
+
+        $('input[name="tipe_pelanggan"]').on('change', function() {
+          const isTamu = this.value === 'tamu';
+          if (isTamu) {
+            $('#walkinGuestFields').removeClass('hidden');
+            $('#registeredUserField').addClass('hidden');
+            $('#nama_pemesan').prop('required', true);
+            $('#id_user').prop('required', false).val('').trigger('change');
+          } else {
+            $('#walkinGuestFields').addClass('hidden');
+            $('#registeredUserField').removeClass('hidden');
+            $('#nama_pemesan').prop('required', false);
+            $('#id_user').prop('required', true);
+          }
         });
       });
 

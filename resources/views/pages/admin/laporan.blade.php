@@ -169,7 +169,10 @@
                   {{ \Carbon\Carbon::parse($row->tanggal)->translatedFormat('d M Y') }}
                 </td>
                 <td class="py-3.5 px-4 font-semibold text-ink">
-                  {{ $row->user->nama ?? '-' }}
+                  {{ $row->nama_pemesan_display }}
+                  @if($row->isGuestBooking())
+                    <span class="ml-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Tamu</span>
+                  @endif
                 </td>
                 <td class="py-3.5 px-4">
                   <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">

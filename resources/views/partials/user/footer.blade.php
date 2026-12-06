@@ -6,8 +6,8 @@
         Kiosk Absensi RFID
       </a>
       <span class="text-slate-300">•</span>
-      <a href="{{ url('/login') }}" class="text-[#5B6478] hover:text-[#12162B] font-semibold transition">
-        Login Petugas / Kasir
+      <a href="{{ route('admin.login') }}" class="text-[#5B6478] hover:text-[#12162B] font-semibold transition">
+        Login Admin / Owner
       </a>
     </div>
   </div>
